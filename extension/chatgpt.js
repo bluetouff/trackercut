@@ -57,4 +57,8 @@
   }
 
   LiensClairsSite.watch({ scanText, changeAttributes: ["data-message-author-role"] });
+  const extension = globalThis.browser ?? globalThis.chrome;
+  extension.runtime.onMessage.addListener((message, _sender, reply) => {
+    if (message?.type === "liens-clairs-status") reply({ active: true });
+  });
 })();

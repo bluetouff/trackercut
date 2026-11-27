@@ -29,7 +29,8 @@ async function init() {
   }
   hostname.textContent = new URL(tab.url).hostname;
   if (pattern === LC_CHATGPT) {
-    const active = await api.permissions.contains({ origins: [pattern] });
+    const reply = await api.tabs.sendMessage(tab.id, { type: "liens-clairs-status" }).catch(() => null);
+    const active = reply?.active === true;
     show(active, active ? "automatic" : "inactive", active ? "chatgpt" : "chatgptAccess");
     return;
   }

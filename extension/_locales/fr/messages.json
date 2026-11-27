@@ -6,7 +6,7 @@
   "automatic": { "message": "Automatique" },
   "unavailable": { "message": "Page indisponible" },
   "chatgpt": { "message": "Les liens, les URL affichées et le texte copié sont nettoyés localement." },
-  "chatgptAccess": { "message": "Autorisez l’accès à chatgpt.com dans les réglages de l’extension." },
+  "chatgptAccess": { "message": "Rechargez l’onglet ou vérifiez l’accès à chatgpt.com dans les réglages de l’extension." },
   "restricted": { "message": "Le navigateur limite l’accès à cette page." },
   "enabledSite": { "message": "Les paramètres de suivi connus sont retirés des liens de ce site." },
   "optionalSite": { "message": "Le nettoyage des liens nécessite l’accès à ce domaine." },

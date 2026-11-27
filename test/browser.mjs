@@ -218,10 +218,13 @@ async function testChrome() {
         await until(async () => (await popupCall("Runtime.evaluate", {
           expression: "document.querySelector('#hostname')?.textContent", returnByValue: true
         })).result.value === "chatgpt.com");
-        const { result } = await popupCall("Runtime.evaluate", {
+        await until(async () => (await popupCall("Runtime.evaluate", {
           expression: "document.querySelector('#state').dataset.active", returnByValue: true
+        })).result.value === "true");
+        const { result: width } = await popupCall("Runtime.evaluate", {
+          expression: "document.body.getBoundingClientRect().width", returnByValue: true
         });
-        assert.equal(result.value, "true");
+        assert.ok(width.value >= 280, "The popup collapsed below its readable width");
         const { data } = await popupCall("Page.captureScreenshot", { format: "png" });
         await writeFile(join(visualDirectory, "popup-chatgpt.png"), Buffer.from(data, "base64"));
         await api.call("Target.closeTarget", { targetId: popup.targetId });
