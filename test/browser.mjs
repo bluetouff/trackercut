@@ -57,6 +57,9 @@ function mockResponse(value) {
 async function permissionFixture(browser, global = false) {
   const path = join(temporary, browser + (global ? "-global" : "-permission") + "-fixture");
   await cp(join(build, browser), path, { recursive: true });
+  if (browser === "chrome" && env.TRACKERCUT_SCREENSHOT_EN) {
+    await rm(join(path, "_locales", "fr"), { recursive: true });
+  }
   const file = join(path, "manifest.json");
   const manifest = JSON.parse(await readFile(file, "utf8"));
   // Model an already granted origin so the test can drive actual registration in headless browsers.
@@ -258,6 +261,28 @@ async function testChrome() {
       return response.result.value;
     };
     const click = selector => evaluate(`document.querySelector(${JSON.stringify(selector)}).click(); true`);
+    async function openPopup(extensionId) {
+      const url = await evaluate("location.href");
+      const { targetInfos: tabs } = await api.call("Target.getTargets", { filter: [{ type: "tab" }] });
+      const tab = tabs.find(entry => entry.url === url);
+      assert.ok(tab, "Could not find the current tab");
+      await api.call("Extensions.triggerAction", { id: extensionId, targetId: tab.targetId });
+      const popup = await until(async () => {
+        const { targetInfos } = await api.call("Target.getTargets");
+        return targetInfos.find(target => target.url === `chrome-extension://${extensionId}/popup.html`);
+      });
+      const { sessionId } = await api.call("Target.attachToTarget", { targetId: popup.targetId, flatten: true });
+      const popupCall = (method, params) => api.call(method, params, sessionId);
+      return {
+        call: popupCall,
+        evaluate: async expression => {
+          const response = await popupCall("Runtime.evaluate", { expression, returnByValue: true, userGesture: true });
+          if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
+          return response.result.value;
+        },
+        close: () => api.call("Target.closeTarget", { targetId: popup.targetId })
+      };
+    }
     await verifyPage(evaluate, click);
     await click("#copy");
     await until(() => evaluate("document.body.dataset.copied"));
@@ -283,32 +308,26 @@ async function testChrome() {
 
     if (visualDirectory) {
         await captureDemos("chatgpt.com");
-        const { targetInfos: tabs } = await api.call("Target.getTargets", { filter: [{ type: "tab" }] });
-        const tab = tabs.find(entry => entry.url === origin + "/trackercut-demo-fr");
-        if (!tab) throw new Error("Onglet de démonstration introuvable");
-        await api.call("Extensions.triggerAction", { id: original.id, targetId: tab.targetId });
-        const popup = await until(async () => {
-          const { targetInfos } = await api.call("Target.getTargets");
-          return targetInfos.find(target => target.url === `chrome-extension://${original.id}/popup.html`);
-        });
-        const { sessionId: popupSession } = await api.call("Target.attachToTarget", { targetId: popup.targetId, flatten: true });
-        const popupCall = (method, params) => api.call(method, params, popupSession);
-        await until(async () => (await popupCall("Runtime.evaluate", {
-          expression: "document.querySelector('#hostname')?.textContent", returnByValue: true
-        })).result.value === "chatgpt.com");
-        await until(async () => (await popupCall("Runtime.evaluate", {
-          expression: "document.querySelector('#state').dataset.active", returnByValue: true
-        })).result.value === "true");
+        const popup = await openPopup(original.id);
+        const { call: popupCall, evaluate: popupEvaluate } = popup;
+        await until(async () => (await popupEvaluate("document.querySelector('#hostname')?.textContent")) === "chatgpt.com");
+        await until(async () => (await popupEvaluate("document.querySelector('#state')?.dataset.active")) === "true");
         const { result: width } = await popupCall("Runtime.evaluate", {
           expression: "document.body.getBoundingClientRect().width", returnByValue: true
         });
         assert.ok(width.value >= 280, "The popup collapsed below its readable width");
-        const popupEvaluate = async expression => (await popupCall("Runtime.evaluate", { expression, returnByValue: true })).result.value;
         assert.equal(await popupEvaluate("document.querySelector('h1').textContent"), "TrackerCut");
         const language = await popupEvaluate("document.documentElement.lang");
         assert.ok(["en", "fr"].includes(language));
         if (env.TRACKERCUT_SCREENSHOT_EN) assert.equal(language, "en");
         await until(async () => (await popupEvaluate("document.querySelector('#web-state').dataset.active")) === "false");
+        const cspProbe = "/extension-csp-probe";
+        const outbound = await popupCall("Runtime.evaluate", {
+          expression: `fetch(${JSON.stringify("http://127.0.0.1:" + networkPort + cspProbe)}).then(() => true, () => false)`,
+          awaitPromise: true, returnByValue: true
+        });
+        assert.equal(outbound.result.value, false);
+        assert.equal(received.includes(cspProbe), false);
         const { data } = await popupCall("Page.captureScreenshot", { format: "png" });
         await writeFile(join(visualDirectory, `popup-chatgpt-${language}.png`), Buffer.from(data, "base64"));
         await popupEvaluate(`(() => {
@@ -322,7 +341,7 @@ async function testChrome() {
         await delay(220);
         const inspected = await popupCall("Page.captureScreenshot", { format: "png" });
         await writeFile(join(visualDirectory, `popup-inspector-${language}.png`), Buffer.from(inspected.data, "base64"));
-        await api.call("Target.closeTarget", { targetId: popup.targetId });
+        await popup.close();
     }
     await call("Page.navigate", { url: "https://example.org/fixture" });
     await until(async () => (await evaluate("location.hostname")) === "example.org");
@@ -330,13 +349,43 @@ async function testChrome() {
     await call("Page.navigate", { url: "https://x.com/fixture" });
     assert.equal(await until(() => evaluate("document.querySelector('#title')?.href")), "https://t.co/inline1");
     assert.equal(await evaluate("document.querySelector('[data-liens-clairs-label]') !== null"), false);
+    await navigate("https://example.org/fixture?open");
+    assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
     await api.call("Extensions.uninstall", { id: original.id });
     const siteFixture = await api.call("Extensions.loadUnpacked", { path: await permissionFixture("chrome") });
     await delay(500);
+    assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
+    await verifyGeneric(navigate, evaluate, click);
+    const activePopup = await openPopup(siteFixture.id);
+    const siteActive = popup => popup.evaluate("document.querySelector('#state')?.dataset.active");
+    const siteDetailIs = (popup, key) => popup.evaluate(
+      `document.querySelector('#detail')?.textContent === chrome.i18n.getMessage(${JSON.stringify(key)})`);
+    await until(() => siteDetailIs(activePopup, "enabledSite"));
+    await activePopup.evaluate("document.querySelector('#toggle').click()");
+    // Chromium refuses to remove a required test grant. The cleaner must still stop.
+    await until(() => siteDetailIs(activePopup, "failed"));
+    await click("#rewrite");
+    assert.equal(await evaluate("document.body.dataset.setter"), tracked);
+    await activePopup.close();
+    const sitePopup = await openPopup(siteFixture.id);
+    await until(async () => (await siteActive(sitePopup)) === "false");
+    await sitePopup.evaluate("document.querySelector('#toggle').click()");
+    await until(() => siteDetailIs(sitePopup, "reload"));
+    assert.equal(await siteActive(sitePopup), "true");
+    await click("#rewrite");
+    assert.equal(await evaluate("document.body.dataset.setter"), tracked);
+    if (visualDirectory) {
+      const language = await sitePopup.evaluate("document.documentElement.lang");
+      const screenshot = await sitePopup.call("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(visualDirectory, `popup-site-${language}.png`), Buffer.from(screenshot.data, "base64"));
+    }
+    await sitePopup.close();
+    await verifyGeneric(navigate, evaluate, click);
+    await navigate("https://www.amazon.fr/fixture");
+    assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
     await call("Page.navigate", { url: "https://x.com/fixture/status/123" });
     await verifyX(evaluate);
     await captureDemos("x.com");
-    await verifyGeneric(navigate, evaluate, click);
     await api.call("Extensions.uninstall", { id: siteFixture.id });
     await api.call("Extensions.loadUnpacked", { path: await permissionFixture("chrome", true) });
     await delay(550);
@@ -451,12 +500,17 @@ async function testFirefox() {
     assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
     await command("/url", "POST", { url: "https://x.com/fixture" });
     assert.equal(await evaluate("document.querySelector('[data-liens-clairs-label]') !== null"), false);
+    await navigate("https://example.org/fixture?open");
+    assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
     await command("/moz/addon/uninstall", "POST", { id: original });
     const siteFixture = await install("trackercut-domain", await permissionFixture("firefox"));
     await delay(500);
+    assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
+    await verifyGeneric(navigate, evaluate, click);
+    await navigate("https://www.amazon.fr/fixture");
+    assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
     await command("/url", "POST", { url: "https://x.com/fixture/status/123" });
     await verifyX(evaluate);
-    await verifyGeneric(navigate, evaluate, click);
     await command("/moz/addon/uninstall", "POST", { id: siteFixture });
     await install("trackercut-global", await permissionFixture("firefox", true));
     await delay(550);

@@ -16,7 +16,7 @@
   "reload": { "message": "Rechargez cette page pour appliquer le nettoyage." },
   "failed": { "message": "Le réglage n’a pas pu être appliqué. Réessayez depuis une page web ordinaire." },
   "webHeading": { "message": "Sur tout le web" },
-  "webAccess": { "message": "Retire les paramètres de suivi connus à l’ouverture des pages. Requiert l’accès à tous les sites." },
+  "webAccess": { "message": "Désactivé par défaut. Nettoyer les adresses sur tout le web nécessite l’accès à tous les sites HTTP et HTTPS." },
   "webEnabled": { "message": "Le navigateur retire les paramètres de suivi connus avant d’ouvrir les pages." },
   "webEnable": { "message": "Activer sur tout le web" },
   "webDisable": { "message": "Désactiver le mode global" },

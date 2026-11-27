@@ -9,13 +9,16 @@ const matches = ["https://chatgpt.com/*"];
 const trackerRules = JSON.parse(await readFile(new URL("./tracker-rules.json", import.meta.url), "utf8"));
 const manifest = {
   manifest_version: 3,
-  version: "1.1.0",
+  version: "1.1.1",
   name: "__MSG_name__",
   description: "__MSG_description__",
   default_locale: "en",
   permissions: ["activeTab"],
   optional_permissions: ["scripting", "declarativeNetRequestWithHostAccess"],
   optional_host_permissions: ["https://*/*", "http://*/*"],
+  content_security_policy: {
+    extension_pages: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  },
   icons: { 16: "icon16.png", 32: "icon32.png", 48: "icon48.png", 128: "icon128.png" },
   action: {
     default_title: "__MSG_name__",

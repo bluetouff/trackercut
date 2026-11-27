@@ -38,7 +38,12 @@ async function init() {
   const grant = tcSiteGrant(pattern);
   let active = await api.permissions.contains(grant) &&
     (await api.scripting.getRegisteredContentScripts({ ids: [lcRegistrationId(pattern)] })).length > 0;
-  show(active, active ? "active" : "inactive", active ? "enabledSite" : "optionalSite");
+  let explanation = "optionalSite";
+  if (active) {
+    const reply = await api.tabs.sendMessage(tab.id, { type: "liens-clairs-status" }).catch(() => null);
+    explanation = reply?.active === true ? "enabledSite" : "reload";
+  }
+  show(active, active ? "active" : "inactive", explanation);
   toggle.hidden = false;
   toggle.addEventListener("click", async () => {
     toggle.disabled = true;
@@ -48,8 +53,7 @@ async function init() {
       const result = await api.runtime.sendMessage({
         type: "liens-clairs-configure",
         pattern,
-        enable: !active,
-        tabId: tab.id
+        enable: !active
       });
       if (!result?.ok) throw new Error();
       active = !active;

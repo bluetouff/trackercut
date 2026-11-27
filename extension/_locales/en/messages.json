@@ -16,7 +16,7 @@
   "reload": { "message": "Reload this page to start cleaning links." },
   "failed": { "message": "The setting could not be changed. Try again from a regular web page." },
   "webHeading": { "message": "Across the web" },
-  "webAccess": { "message": "Removes known URL tracking parameters as pages open. Requires access to all websites." },
+  "webAccess": { "message": "Off by default. Cleaning page addresses across the web requires access to all HTTP and HTTPS sites." },
   "webEnabled": { "message": "The browser removes known tracking parameters before opening pages." },
   "webEnable": { "message": "Enable across the web" },
   "webDisable": { "message": "Disable web-wide cleaning" },

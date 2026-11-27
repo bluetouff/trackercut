@@ -17,8 +17,15 @@
     }
   }
   const stop = LiensClairsSite.watch({ scanText });
-  function handleMessage(message) {
+  function handleMessage(message, sender, reply) {
+    if (sender.id !== extension.runtime.id) return;
+    if (message?.type === "liens-clairs-status") {
+      reply({ active: true });
+      return;
+    }
     if (message?.type !== "liens-clairs-stop") return;
+    const pattern = `${location.protocol}//${location.hostname}/*`;
+    if (message.pattern !== undefined && message.pattern !== pattern) return;
     stop();
     window.dispatchEvent(new Event("trackercut-stop-page"));
     window.dispatchEvent(new Event("liens-clairs-stop-x"));

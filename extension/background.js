@@ -42,11 +42,12 @@ async function unregister(pattern) {
   if (ids.length) await api.scripting.unregisterContentScripts({ ids });
 }
 
-async function startInTab(pattern, tab) {
-  if (lcSitePattern(tab?.url) !== pattern) return false;
-  await api.scripting.executeScript({ target: { tabId: tab.id }, files: generalScripts });
-  await api.scripting.executeScript({ target: { tabId: tab.id }, files: generalPageScripts, world: "MAIN" });
-  return true;
+async function stopInOpenTabs(pattern) {
+  // The tab URL may no longer be visible after an origin grant is revoked.
+  const tabs = await api.tabs.query({});
+  await Promise.allSettled(tabs.map(({ id }) =>
+    api.tabs.sendMessage(id, { type: "liens-clairs-stop", pattern })
+  ));
 }
 
 function sequence(pattern, operation) {
@@ -58,8 +59,8 @@ function sequence(pattern, operation) {
 }
 
 async function configure(message) {
-  const { pattern, enable, tabId } = message;
-  if (!concretePattern(pattern) || typeof enable !== "boolean" || !Number.isInteger(tabId)) return { ok: false };
+  const { pattern, enable } = message;
+  if (!concretePattern(pattern) || typeof enable !== "boolean") return { ok: false };
 
   return sequence(pattern, async () => {
     if (enable) {
@@ -70,17 +71,11 @@ async function configure(message) {
         await api.permissions.remove({ origins: [pattern] });
         throw error;
       }
-      try {
-        const started = await startInTab(pattern, await api.tabs.get(tabId));
-        return { ok: true, reload: !started || lcIsX(pattern) };
-      } catch {
-        return { ok: true, reload: true };
-      }
+      return { ok: true, reload: true };
     }
 
     await unregister(pattern);
-    const tabs = await api.tabs.query({ url: pattern });
-    await Promise.allSettled(tabs.map(tab => api.tabs.sendMessage(tab.id, { type: "liens-clairs-stop" })));
+    await stopInOpenTabs(pattern);
     await api.permissions.remove({ origins: [pattern] });
     return { ok: true };
   });
@@ -116,7 +111,7 @@ async function setNavigationRules(enable) {
 }
 
 api.runtime.onMessage.addListener((message, sender, respond) => {
-  if (sender.url !== api.runtime.getURL("popup.html")) return false;
+  if (sender.id !== api.runtime.id || sender.url !== api.runtime.getURL("popup.html")) return false;
   let action;
   if (message?.type === "liens-clairs-configure") action = configure(message);
   else if (message?.type === "trackercut-configure-global") action = configureGlobal(message.enable);
@@ -132,8 +127,6 @@ api.permissions.onAdded.addListener(({ origins = [], permissions = [] }) => {
     sequence(pattern, async () => {
       if (!await api.permissions.contains(tcSiteGrant(pattern))) return;
       await register(pattern);
-      const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
-      await startInTab(pattern, tab);
     }).catch(() => {});
   }
 });
@@ -149,17 +142,31 @@ api.runtime.onInstalled.addListener(() => {
   ).catch(() => {});
 });
 
-api.permissions.onRemoved.addListener(({ origins = [] }) => {
+async function removeUncoveredSites() {
+  if (!api.scripting) return;
+  const scripts = await api.scripting.getRegisteredContentScripts();
+  const patterns = new Set(scripts.map(script => script.matches[0]).filter(concretePattern));
+  await Promise.allSettled([...patterns].map(pattern => sequence(pattern, async () => {
+    if (await api.permissions.contains(tcSiteGrant(pattern))) return;
+    await unregister(pattern);
+    await stopInOpenTabs(pattern);
+  })));
+}
+
+api.permissions.onRemoved.addListener(({ origins = [], permissions = [] }) => {
   if (origins.some(origin => TC_GLOBAL.origins.includes(origin))) {
     sequence(TC_NAVIGATION, async () => {
       if (api.declarativeNetRequest && !await api.permissions.contains(TC_GLOBAL)) {
         await setNavigationRules(false);
       }
     }).catch(() => {});
+    removeUncoveredSites().catch(() => {});
   }
+  if (permissions.includes("scripting")) stopInOpenTabs().catch(() => {});
   for (const pattern of origins.filter(concretePattern)) {
     sequence(pattern, async () => {
-      if (!await api.permissions.contains({ origins: [pattern] })) await unregister(pattern);
+      await unregister(pattern);
+      await stopInOpenTabs(pattern);
     }).catch(() => {});
   }
 });
