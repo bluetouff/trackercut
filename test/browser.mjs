@@ -64,7 +64,7 @@ async function permissionFixture(browser, global = false) {
   const manifest = JSON.parse(await readFile(file, "utf8"));
   // Model an already granted origin so the test can drive actual registration in headless browsers.
   const selected = global ? "declarativeNetRequestWithHostAccess" : "scripting";
-  manifest.permissions.push(selected);
+  if (!manifest.permissions.includes(selected)) manifest.permissions.push(selected);
   manifest.optional_permissions = manifest.optional_permissions.filter(permission => permission !== selected);
   if (global) {
     manifest.host_permissions = ["https://*/*", "http://*/*"];
@@ -362,13 +362,22 @@ async function testChrome() {
       return {
         call: popupCall,
         evaluate: async expression => {
-          const response = await popupCall("Runtime.evaluate", { expression, returnByValue: true, userGesture: true });
+          const response = await popupCall("Runtime.evaluate", {
+            expression, awaitPromise: true, returnByValue: true, userGesture: true
+          });
           if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
           return response.result.value;
         },
         close: () => api.call("Target.closeTarget", { targetId: popup.targetId })
       };
     }
+    const initialPopup = await openPopup(original.id);
+    await until(async () => (await initialPopup.evaluate("document.querySelector('#web-state')?.dataset.active")) === "false");
+    const navigationAccess = await initialPopup.evaluate("chrome.permissions.getAll()");
+    assert.ok(navigationAccess.permissions.includes("declarativeNetRequestWithHostAccess"));
+    assert.deepEqual(navigationAccess.origins, ["https://chatgpt.com/*"]);
+    assert.deepEqual(await initialPopup.evaluate("chrome.declarativeNetRequest.getDynamicRules()"), []);
+    await initialPopup.close();
     await verifyPage(evaluate, click);
     await click("#copy");
     await until(() => evaluate("document.body.dataset.copied"));
@@ -631,7 +640,7 @@ async function testFirefox() {
     const articleTab = await until(async () => (await command("/window/handles"))
       .find(handle => handle !== mainTab && handle !== popupTab));
     await command("/window", "POST", { handle: articleTab });
-    assert.match(await command("/url"), /^moz-extension:\/\/[^/]+\/article\.html$/);
+    await until(async () => /^moz-extension:\/\/[^/]+\/article\.html$/.test(await command("/url")));
     const articleLocale = await verifyArticle(evaluate, click, visualDirectory && (async (locale, format) => {
       const shot = await command("/screenshot");
       await writeFile(join(visualDirectory, `article-${format}-firefox-${locale}.png`), Buffer.from(shot, "base64"));

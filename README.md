@@ -26,6 +26,8 @@ The rules also cover click IDs such as `gclid` and `fbclid` and eBay Partner Net
 | One site | Scripting and the selected hostname over HTTP or HTTPS, on request | Cleans supported links and copy actions on that site after you reload it. Subdomains are separate choices. |
 | Across the web | All HTTP and HTTPS sites, on request | The browser applies local rules to the top-level page URL, including URLs pasted into the address bar. Page content is read only on ChatGPT and sites you have enabled separately. |
 
+Chrome uses `declarativeNetRequestWithHostAccess` to initialize its rules engine at installation. When you enable **Across the web**, TrackerCut requests access to all HTTP and HTTPS sites and installs the navigation rules. Turning it off clears the rules and revokes that access.
+
 Change either optional mode in the toolbar. Reload a site after turning it off to restore its original page content. TrackerCut has no account, telemetry or remote service, and it never reads the clipboard. [Site activation screenshot](publication/screenshots/popup-site-en.png) · [Privacy policy](PRIVACY.md)
 
 ## How it compares

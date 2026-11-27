@@ -8,6 +8,7 @@ import packageInfo from "./package.json" with { type: "json" };
 const source = fileURLToPath(new URL("./extension/", import.meta.url));
 const destination = resolve(process.argv[2] ?? "build");
 const matches = ["https://chatgpt.com/*"];
+const navigationPermission = "declarativeNetRequestWithHostAccess";
 const trackerRules = JSON.parse(await readFile(new URL("./tracker-rules.json", import.meta.url), "utf8"));
 const manifest = {
   manifest_version: 3,
@@ -16,7 +17,7 @@ const manifest = {
   description: "__MSG_description__",
   default_locale: "en",
   permissions: ["activeTab"],
-  optional_permissions: ["scripting", "declarativeNetRequestWithHostAccess"],
+  optional_permissions: ["scripting", navigationPermission],
   optional_host_permissions: ["https://*/*", "http://*/*"],
   content_security_policy: {
     extension_pages: "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; object-src 'none'; connect-src 'none'; base-uri 'none'; form-action 'none'"
@@ -36,6 +37,9 @@ const manifest = {
 const browsers = {
   chrome: {
     minimum_chrome_version: "111",
+    // Chrome initializes the rules engine when it loads the extension. Host access is still optional.
+    permissions: [...manifest.permissions, navigationPermission],
+    optional_permissions: ["scripting"],
     background: { service_worker: "background.js" }
   },
   firefox: {

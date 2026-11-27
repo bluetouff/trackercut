@@ -102,7 +102,7 @@ function configureGlobal(enable) {
 
 async function setNavigationRules(enable) {
   const network = api.declarativeNetRequest;
-  if (!network) return;
+  if (!network) throw new Error("Navigation rules API is unavailable");
   const current = await network.getDynamicRules();
   await network.updateDynamicRules({
     removeRuleIds: current.map(rule => rule.id),
@@ -122,7 +122,9 @@ api.runtime.onMessage.addListener((message, sender, respond) => {
 
 api.permissions.onAdded.addListener(({ origins = [], permissions = [] }) => {
   if (origins.some(origin => TC_GLOBAL.origins.includes(origin)) ||
-      permissions.includes(TC_GLOBAL.permissions[0])) configureGlobal(true).catch(() => {});
+      permissions.some(permission => TC_GLOBAL.permissions.includes(permission))) {
+    configureGlobal(true).catch(() => {});
+  }
   for (const pattern of origins.filter(concretePattern)) {
     sequence(pattern, async () => {
       if (!await api.permissions.contains(tcSiteGrant(pattern))) return;

@@ -26,6 +26,8 @@ Les règles couvrent aussi les identifiants de clic comme `gclid` et `fbclid` et
 | Un site | Exécution de scripts et accès au nom d’hôte choisi en HTTP ou HTTPS, sur demande | Nettoie les liens et les copies pris en charge après rechargement du site. Chaque sous-domaine s’active séparément. |
 | Sur tout le web | Tous les sites HTTP et HTTPS, sur demande | Le navigateur applique les règles locales à l’adresse de la page principale, y compris aux URL collées dans la barre d’adresse. TrackerCut ne lit le contenu des pages que sur ChatGPT et les sites activés séparément. |
 
+Chrome initialise le moteur de règles à l’installation avec `declarativeNetRequestWithHostAccess`. À l’activation de **Sur tout le web**, TrackerCut demande l’accès à tous les sites HTTP et HTTPS et installe les règles de navigation. La désactivation supprime ces règles et révoque cet accès.
+
 Les deux modes facultatifs se règlent depuis le panneau. Recharge un site après désactivation pour retrouver le contenu d’origine. TrackerCut fonctionne sans compte, télémétrie ni service distant, et ne lit jamais le presse-papiers. [Capture de l’activation d’un site](publication/screenshots/popup-site-fr.png) · [Politique de confidentialité](PRIVACY.md#français)
 
 ## Comparatif

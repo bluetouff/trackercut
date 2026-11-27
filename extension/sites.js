@@ -3,7 +3,8 @@
 const LC_API = globalThis.browser ?? globalThis.chrome;
 const LC_CHATGPT = "https://chatgpt.com/*";
 const TC_GLOBAL = {
-  permissions: ["declarativeNetRequestWithHostAccess"],
+  permissions: (LC_API.runtime.getManifest().optional_permissions ?? [])
+    .filter(permission => permission === "declarativeNetRequestWithHostAccess"),
   origins: ["https://*/*", "http://*/*"]
 };
 const TC_NAVIGATION = "navigation";

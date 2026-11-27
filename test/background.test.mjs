@@ -7,11 +7,14 @@ import vm from "node:vm";
 const sources = await Promise.all(["sites.js", "background.js"].map(file =>
   readFile(new URL("../extension/" + file, import.meta.url), "utf8")));
 
-function environment() {
+const navigationPermission = "declarativeNetRequestWithHostAccess";
+const globalOrigins = ["https://*/*", "http://*/*"];
+
+function environment({ navigationPermissionRequired = false, hasNavigationAPI = true } = {}) {
   const listeners = {};
   const event = name => ({ addListener: callback => { listeners[name] = callback; } });
   const registered = new Map();
-  const grants = new Set();
+  const grants = new Set(navigationPermissionRequired ? [navigationPermission] : []);
   const enabled = new Set();
   const calls = [];
   const popup = "extension://development/popup.html";
@@ -20,6 +23,9 @@ function environment() {
     runtime: {
       id,
       getURL: path => "extension://development/" + path,
+      getManifest: () => ({
+        optional_permissions: navigationPermissionRequired ? ["scripting"] : ["scripting", navigationPermission]
+      }),
       onMessage: event("message"), onInstalled: event("installed")
     },
     permissions: {
@@ -29,16 +35,19 @@ function environment() {
         origins.every(origin => grants.has(origin) || grants.has(origin.split(":")[0] + "://*/*")),
       getAll: async () => ({ origins: [...grants] }),
       remove: async ({ origins = [], permissions = [] }) => {
+        if (navigationPermissionRequired && permissions.includes(navigationPermission)) {
+          throw new Error("A required permission cannot be removed");
+        }
         for (const grant of [...origins, ...permissions]) grants.delete(grant);
       }
     },
-    declarativeNetRequest: {
+    declarativeNetRequest: hasNavigationAPI ? {
       getDynamicRules: async () => [...enabled].map(id => ({ id })),
       updateDynamicRules: async ({ addRules = [], removeRuleIds = [] }) => {
         for (const id of removeRuleIds) enabled.delete(id);
         for (const { id } of addRules) enabled.add(id);
       }
-    },
+    } : undefined,
     scripting: {
       getRegisteredContentScripts: async ({ ids } = { ids: [...registered.keys()] }) =>
         ids.map(id => registered.get(id)).filter(Boolean),
@@ -144,11 +153,38 @@ test("revoking scripting requests a stop for open optional sites without needing
 test("web-wide navigation requires explicit access without registering page scripts globally", async () => {
   const e = environment();
   assert.equal((await e.global(true)).ok, false);
-  for (const grant of ["https://*/*", "http://*/*", "declarativeNetRequestWithHostAccess"]) e.grants.add(grant);
+  for (const grant of [...globalOrigins, navigationPermission]) e.grants.add(grant);
   assert.equal((await e.global(true)).ok, true);
   assert.deepEqual([...e.enabled], [1]);
   assert.equal(e.registered.size, 0);
   assert.equal((await e.global(false)).ok, true);
   assert.equal(e.enabled.size, 0);
   assert.equal(e.grants.size, 0);
+});
+
+test("Chrome activates from the host grant and can turn the rules off and back on", async () => {
+  const e = environment({ navigationPermissionRequired: true });
+  assert.equal((await e.global(true)).ok, false);
+  const siteGrant = "https://example.org/*";
+  e.grants.add(siteGrant);
+
+  for (const origin of globalOrigins) e.grants.add(origin);
+  // Chrome can close the popup while the permissions dialog is open.
+  e.listeners.added({ origins: globalOrigins });
+  await setImmediate();
+  assert.deepEqual([...e.enabled], [1]);
+
+  assert.equal((await e.global(false)).ok, true);
+  assert.equal(e.enabled.size, 0);
+  assert.deepEqual([...e.grants].sort(), [navigationPermission, siteGrant].sort());
+  for (const origin of globalOrigins) e.grants.add(origin);
+  assert.equal((await e.global(true)).ok, true);
+  assert.deepEqual([...e.enabled], [1]);
+});
+
+test("a failed activation revokes the optional hosts", async () => {
+  const e = environment({ navigationPermissionRequired: true, hasNavigationAPI: false });
+  for (const origin of globalOrigins) e.grants.add(origin);
+  assert.equal((await e.global(true)).ok, false);
+  assert.deepEqual([...e.grants], [navigationPermission]);
 });
