@@ -1,6 +1,6 @@
 "use strict";
 
-const LiensClairsURL = (() => {
+export function createUrlCleaner(trackerRules) {
   const trackers = new Set(trackerRules.tracking);
   const signatures = new Set(trackerRules.protected);
   const empty = { edits: [], removed: [], protected: false };
@@ -98,6 +98,7 @@ const LiensClairsURL = (() => {
   }
 
   return {
+    analyze,
     cleanUrl: (value, base) => typeof value === "string" ? applyEdits(value, analyze(value, base).edits) : value,
     inspect: value => {
       const { edits, removed, protected: isProtected } = analyze(value);
@@ -106,4 +107,4 @@ const LiensClairsURL = (() => {
     cleanText: value => typeof value === "string" ? applyEdits(value, textEdits(value)) : value,
     textEdits
   };
-})();
+}

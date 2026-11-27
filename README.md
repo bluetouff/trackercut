@@ -2,18 +2,19 @@
 
 <img src="extension/icon128.png" width="88" height="88" alt="">
 
-Remove tracking parameters from links in Chrome and Firefox. TrackerCut cleans links you see and copy, and lets you inspect a URL to see what it would remove. It runs entirely in your browser.
+Remove tracking parameters from links you read and share in Chrome and Firefox. TrackerCut cleans URLs in ChatGPT replies on screen and when you copy them. Its local inspector shows what it would remove from a URL and why.
 
-[Français](README.fr.md) · [Screenshots](#screenshots) · [Local install](#install-for-local-testing) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
+[Français](README.fr.md) · [Article inspector](#review-an-article-before-publishing) · [Permissions](#permissions) · [Comparison](#how-it-compares) · [Screenshots](#screenshots) · [Local install](#install-for-local-testing) · [Privacy](PRIVACY.md) · [Security](SECURITY.md)
 
 ## What it does
 
-- **ChatGPT** · Cleans clickable links, URLs shown as text or in code blocks, and URLs copied from a reply.
-- **Other sites** · Enable an AI assistant such as Claude or DeepSeek, a social network, or a shop from the toolbar. TrackerCut cleans recognized parameters in clickable links, standalone URLs in code blocks, and URLs written by the site's copy controls.
-- **X** · Enable the site to see the full address behind a `t.co` link when X supplies it. Opening the link keeps X’s safety checks.
-- **Inspect a link** · Paste a URL into the toolbar panel to see the parameters TrackerCut would remove, what they’re used for, and the resulting address. The inspector processes the URL in memory without opening it.
+- **Copy a clean source from ChatGPT.** TrackerCut removes `utm_source=chatgpt.com` from clickable links, URLs in text and code blocks, and URLs in supported plain-text and rich-text copies. The copied URL is cleaned even if you never open it.
+- **Choose where it runs.** Enable in-page and clipboard cleaning for a site from the toolbar, then reload the page. On sites such as Claude or DeepSeek, it handles recognized parameters in links, standalone URLs in code blocks, and writes from supported copy buttons.
+- **See what gets removed.** Paste an address into the inspector without opening it. For an Amazon link, it identifies `tag` as an affiliate parameter and shows the cleaned URL with `th=1` still in it.
+- **Review an entire article.** Open **Inspect an article** from the toolbar and paste Markdown, plain text, or HTML from a CMS such as WordPress. Review each change before copying the result.
+- **See where an X link goes.** Enable TrackerCut on X to see the full address when the post already includes that information. The click still goes through `t.co` and keeps X’s safety warnings. [X’s link service](https://help.x.com/en/using-x/url-shortener)
 
-For example, TrackerCut removes `utm_source=chatgpt.com` while preserving `lang=en#details`. It also handles click IDs such as `gclid` and `fbclid`, Amazon's tracking `tag` on supported domains, and eBay Partner Network parameters. It preserves product variants and leaves URLs with recognized signature or sign-in markers intact. [Tracking rules and sources](RULES.md)
+The rules also cover click IDs such as `gclid` and `fbclid` and eBay Partner Network parameters. TrackerCut preserves functional parameters and fragments and leaves URLs with recognized signature or sign-in markers intact. [Tracking rules and sources](RULES.md)
 
 ## Permissions
 
@@ -26,6 +27,18 @@ For example, TrackerCut removes `utm_source=chatgpt.com` while preserving `lang=
 | Across the web | All HTTP and HTTPS sites, on request | The browser applies local rules to the top-level page URL, including URLs pasted into the address bar. Page content is read only on ChatGPT and sites you have enabled separately. |
 
 Change either optional mode in the toolbar. Reload a site after turning it off to restore its original page content. TrackerCut has no account, telemetry or remote service, and it never reads the clipboard. [Site activation screenshot](publication/screenshots/popup-site-en.png) · [Privacy policy](PRIVACY.md)
+
+## How it compares
+
+| Tool | What it covers |
+| --- | --- |
+| Firefox’s built-in Copy Clean Link | A browser command for copying an individual URL without known tracking parameters. TrackerCut also cleans URLs inside supported reply copies that contain surrounding text. [Mozilla](https://support.mozilla.org/en-US/kb/enhanced-tracking-protection-firefox-desktop) |
+| ClearURLs | Cleans URLs while browsing, skips some tracking redirects and handles batches of URLs. Its Firefox listing asks for access to all websites at installation. TrackerCut starts with ChatGPT and offers per-site access. [Firefox Add-ons](https://addons.mozilla.org/en-GB/firefox/addon/clearurls/) |
+| ChatGPT Copy Cleaner | Cleans text copied from ChatGPT and can remove citation markers. TrackerCut also cleans URLs on screen, including those in code blocks. [Firefox Add-ons](https://addons.mozilla.org/en-US/firefox/addon/chatgpt-copy-cleaner/) |
+| Clean Links | Explains the parameters in the current page’s URL. TrackerCut’s inspector takes any HTTP(S) URL you paste, without visiting it. [Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/clean-links/ijpgpoenffiefnbcbkhgpoejcgallgfg) |
+| Twitter Link Deobfuscator | Replaces shortened links on X with direct links. TrackerCut displays the address while keeping the `t.co` click path. [Project README](https://github.com/theAlinP/twitter-link-deobfuscator) |
+
+The comparison reflects documented features. Speed and rule coverage would require testing all tools on the same set of links.
 
 ## Screenshots
 
@@ -49,16 +62,38 @@ The two page demos use fixtures and the working extension.
 
 Declared minimum versions are Chrome 111 and Firefox 140.
 
-## Build and test
+## Review an article before publishing
 
-Use Node.js 22 or later. TrackerCut has no runtime dependencies.
+- **Markdown or plain text.** Handles HTTP(S) link and image destinations, reference definitions, autolinks and bare URLs in prose. It leaves code, front matter and raw HTML markup as supplied. It preserves links if an edit would change how Markdown recognizes the destination.
+- **HTML.** Handles HTTP(S) `href` values on links and image-map areas. It keeps the source markup and leaves scripts, embedded resources and comments as supplied. For WordPress, use the block editor’s **Code editor** and choose **HTML** in TrackerCut. Links in blocks with URLs in their comment metadata are preserved so the two representations stay in sync. [WordPress block markup](https://developer.wordpress.org/block-editor/getting-started/fundamentals/markup-representation-block/)
+
+The inspector preserves relative URLs and recognized signed or login links. Both formats support documents of up to 250,000 characters. [Regression corpus](test/corpus/README.md#english)
+
+[Markdown in Firefox](publication/screenshots/article-markdown-firefox-en.png) · [WordPress HTML in Chrome](publication/screenshots/article-html-chrome-en.png)
+
+**Draft a report** in the preview prepares an editable note with the hostname, line number and removed parameter names for that case. The URL path, values, and fragment stay in the article. The inspector does not send the draft. [Privacy policy](PRIVACY.md)
+
+The same engine runs from the command line on local UTF-8 files. After building, use the bundled CLI with Node.js 22 or later.
 
 ```sh
+node build/trackercut-cli.mjs --check --lang en article.md
+node build/trackercut-cli.mjs --diff --lang en article.md
+node build/trackercut-cli.mjs --diff --lang en article.html
+```
+
+`--check` lists affected lines and removed parameter names. `--diff` shows the original and proposed URLs for each change, with its line number. Surrounding text and protected links stay out of the preview. Both commands read files without writing them. The CLI detects HTML from `.html` and `.htm`. Use `--format html` for an HTML export with a different extension. Exit codes are `0` for no proposed changes, `1` for changes, and `2` for an error.
+
+## Build and test
+
+Use Node.js 22 or later. The browser packages and bundled CLI run with their dependencies included.
+
+```sh
+npm ci --ignore-scripts
 node build.mjs build
 node --test test/*.test.mjs
 ```
 
-The build copies assets, bundles readable scripts and generates the network rules from `tracker-rules.json`. The icons can be regenerated with `python3 make-icons.py`. To package the build, ZIP the contents of each browser directory with `manifest.json` at the root.
+The build copies assets, bundles the locked Markdown and HTML parsers and generates the network rules from `tracker-rules.json`. The icons can be regenerated with `python3 make-icons.py`. To package the build, ZIP the contents of each browser directory with `manifest.json` at the root.
 
 The integration test runs in temporary browser profiles. It intercepts test pages locally and uses fixture text in the test profiles' clipboards. Set `TRACKERCUT_CHROME`, `TRACKERCUT_FIREFOX`, and `TRACKERCUT_GECKO` to the executable paths and run `node test/browser.mjs build chrome firefox`. The test needs `zip`. Set `TRACKERCUT_VISUALS` to an existing output directory to generate the screenshots.
 

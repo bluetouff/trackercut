@@ -80,10 +80,10 @@ async function permissionFixture(browser, global = false) {
   return path;
 }
 
-async function chromeReviewPath() {
-  const path = join(build, "chrome");
+async function reviewPath(browser) {
+  const path = join(build, browser);
   if (!env.TRACKERCUT_SCREENSHOT_EN) return path;
-  const english = join(temporary, "chrome-english-review");
+  const english = join(temporary, browser + "-english-review");
   await cp(path, english, { recursive: true });
   // Exercise the English fallback on a host whose UI language may be French.
   await rm(join(english, "_locales", "fr"), { recursive: true });
@@ -219,6 +219,92 @@ async function verifyNavigation(navigate, evaluate) {
     assert.deepEqual(requests, [pathname + search]);
   }
 }
+
+async function verifyArticle(evaluate, click, capture) {
+  const locale = await until(async () => (await evaluate(
+    "document.querySelector('#analyze')?.textContent ? document.documentElement.lang : null")));
+  assert.ok(["en", "fr"].includes(locale));
+  if (env.TRACKERCUT_SCREENSHOT_EN) assert.equal(locale, "en");
+  const french = locale === "fr";
+  const title = french ? "## Revue de presse" : "## Press review";
+  const label = french ? "Rapport" : "Report";
+  const signed = french ? "Document signé" : "Signed document";
+  const tagged = "https://example.org/rapport?utm_source=chatgpt.com&lang=fr#data";
+  const amazon = "https://www.amazon.fr/dp/EXAMPLE?tag=sample-21&th=1";
+  const input = [
+    title, "", `- [${label}](${tagged})`, `- [Amazon](${amazon})`,
+    `- [${signed}](https://example.org/file?X-Amz-Signature=placeholder&gclid=keep)`
+  ].join("\n");
+  const expected = input.replace(tagged, "https://example.org/rapport?lang=fr#data")
+    .replace(amazon, "https://www.amazon.fr/dp/EXAMPLE?th=1");
+  async function enter(value) {
+    await evaluate(`(() => {
+      const input = document.querySelector("#article-input");
+      input.value = ${JSON.stringify(value)};
+      input.dispatchEvent(new Event("input"));
+    })()`);
+  }
+  await enter(input);
+  await click("#analyze");
+  await until(() => evaluate("document.querySelector('#article-output').value || document.querySelector('#article-status').hasAttribute('data-error')"));
+  assert.equal(await evaluate("document.querySelector('#article-output').value"), expected,
+    await evaluate("document.querySelector('#article-status').textContent"));
+  assert.equal(await evaluate("document.querySelector('#changed-count').textContent"), "2");
+  assert.equal(await evaluate("document.querySelector('#protected-count').textContent"), "1");
+  assert.equal(await evaluate("document.querySelector('.before dd').textContent"), tagged);
+  assert.equal(await evaluate("document.querySelector('.after dd').textContent"), "https://example.org/rapport?lang=fr#data");
+  assert.equal(await evaluate("document.querySelector('.change-title strong').textContent"),
+    `${french ? "Ligne" : "Line"} 3 · example.org`);
+  if (capture) await capture(locale, "markdown");
+  await click("#copy-article");
+  await until(async () => (await evaluate("document.querySelector('#copy-status').textContent")) ===
+    (french ? "Copié." : "Copied."));
+  await click(".change-title button");
+  const report = await evaluate("document.querySelector('#report-text').value");
+  assert.match(report, /example\.org/);
+  assert.match(report, /utm_source/);
+  assert.doesNotMatch(report, /chatgpt\.com|\/rapport|https:\/\//);
+
+  const html = `<img data-article-probe src="http://127.0.0.1:${networkPort}/article-markup-probe">`;
+  await enter(html + "\n\n" + input);
+  await click("#analyze");
+  await until(async () => (await evaluate("document.querySelector('#article-output').value")) === html + "\n\n" + expected);
+  assert.equal(await evaluate("document.querySelector('[data-article-probe]') !== null"), false);
+  assert.equal(received.includes("/article-markup-probe"), false);
+  await enter("a".repeat(250001));
+  await click("#analyze");
+  await until(() => evaluate("document.querySelector('#article-status').hasAttribute('data-error')"));
+  assert.match(await evaluate("document.querySelector('#article-status').textContent"), /250/);
+  assert.equal(await evaluate("document.querySelector('#copy-article').disabled"), true);
+  await click("#clear");
+  assert.equal(await evaluate("document.querySelector('#article-input').value"), "");
+  assert.equal(await evaluate("document.querySelector('#article-output').value"), "");
+
+  await evaluate(`(() => {
+    const select = document.querySelector("#article-format");
+    select.value = "html";
+    select.dispatchEvent(new Event("change"));
+  })()`);
+  const wordpress = `<!-- wp:paragraph -->
+<p><a href="https://example.org/?gclid=demo&amp;lang=fr">Source</a></p>
+<!-- /wp:paragraph -->
+<!-- wp:example/card {"link":"https://example.org/?gclid=keep"} -->
+<a href="https://example.org/?gclid=keep">${french ? "Carte" : "Card"}</a>
+<!-- /wp:example/card -->`;
+  const wordpressExpected = wordpress.replace("gclid=demo&amp;", "");
+  await enter(wordpress);
+  await click("#analyze");
+  await until(async () => (await evaluate("document.querySelector('#article-output').value")) === wordpressExpected);
+  assert.equal(await evaluate("document.querySelector('#changed-count').textContent"), "1");
+  assert.equal(await evaluate("document.querySelector('#protected-count').textContent"), "1");
+  assert.match(await evaluate("document.querySelector('#article-changes li:last-child p').textContent"), /WordPress/);
+  if (capture) await capture(locale, "html");
+  await click("#copy-article");
+  await until(async () => (await evaluate("document.querySelector('#copy-status').textContent")) ===
+    (french ? "Copié." : "Copied."));
+  return locale;
+}
+
 async function testChrome() {
   const child = spawn(env.TRACKERCUT_CHROME, [
     "--headless", "--disable-background-networking", "--no-first-run", "--lang=en-US",
@@ -236,7 +322,7 @@ async function testChrome() {
   });
   try {
     const { product } = await api.call("Browser.getVersion");
-    const original = await api.call("Extensions.loadUnpacked", { path: await chromeReviewPath() });
+    const original = await api.call("Extensions.loadUnpacked", { path: await reviewPath("chrome") });
     const { targetId } = await api.call("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await api.call("Target.attachToTarget", { targetId, flatten: true });
     const call = (method, params) => api.call(method, params, sessionId);
@@ -343,6 +429,40 @@ async function testChrome() {
         await writeFile(join(visualDirectory, `popup-inspector-${language}.png`), Buffer.from(inspected.data, "base64"));
         await popup.close();
     }
+    const articlePopup = await openPopup(original.id);
+    await until(() => articlePopup.evaluate("document.querySelector('#open-article') !== null"));
+    await articlePopup.evaluate("document.querySelector('#open-article').click()");
+    const articleTab = await until(async () => {
+      const { targetInfos } = await api.call("Target.getTargets");
+      return targetInfos.find(target => target.url === `chrome-extension://${original.id}/article.html`);
+    });
+    const articleSession = (await api.call("Target.attachToTarget", { targetId: articleTab.targetId, flatten: true })).sessionId;
+    const articleCall = (method, params) => api.call(method, params, articleSession);
+    if (env.TRACKERCUT_DEBUG) {
+      api.on("Log.entryAdded", ({ entry }) => console.error(entry.source, entry.text));
+      api.on("Runtime.exceptionThrown", ({ exceptionDetails }) => console.error(exceptionDetails.text, exceptionDetails.exception?.description));
+      await articleCall("Log.enable");
+      await articleCall("Runtime.enable");
+    }
+    const articleEvaluate = async expression => {
+      const result = await articleCall("Runtime.evaluate", { expression, returnByValue: true, userGesture: true });
+      if (result.exceptionDetails) throw new Error(JSON.stringify(result.exceptionDetails));
+      return result.result.value;
+    };
+    const articleClick = selector => articleEvaluate(`document.querySelector(${JSON.stringify(selector)}).click()`);
+    if (visualDirectory) {
+      await articleCall("Emulation.setDeviceMetricsOverride", { width: 1280, height: 960, deviceScaleFactor: 1, mobile: false });
+    }
+    const articleLocale = await verifyArticle(articleEvaluate, articleClick, visualDirectory && (async (locale, format) => {
+      const shot = await articleCall("Page.captureScreenshot", { format: "png" });
+      await writeFile(join(visualDirectory, `article-${format}-chrome-${locale}.png`), Buffer.from(shot.data, "base64"));
+    }));
+    if (visualDirectory) {
+      await articleCall("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+      assert.equal(await articleEvaluate("document.documentElement.scrollWidth <= innerWidth"), true);
+    }
+    await api.call("Target.closeTarget", { targetId: articleTab.targetId });
+    await api.call("Target.activateTarget", { targetId });
     await call("Page.navigate", { url: "https://example.org/fixture" });
     await until(async () => (await evaluate("location.hostname")) === "example.org");
     assert.equal(await until(() => evaluate("document.querySelector('#original')?.href")), tracked + "#section");
@@ -391,7 +511,7 @@ async function testChrome() {
     await delay(550);
     await verifyNavigation(navigate, evaluate);
     await call("Fetch.disable");
-    console.log(product + " · ChatGPT, clipboard, generic site, X, web-wide navigation");
+    console.log(product + " · ChatGPT, clipboard, generic site, X, web-wide navigation, Markdown and HTML (" + articleLocale + ")");
     if (env.TRACKERCUT_LIVE) {
       await call("Page.navigate", { url: "https://x.com/Reuters/status/2050353369177366835" });
       await delay(4800);
@@ -423,7 +543,10 @@ async function unusedPort() {
 async function testFirefox() {
   const port = await unusedPort();
   const websocketPort = await unusedPort();
-  const driver = spawn(env.TRACKERCUT_GECKO, ["--port", String(port), "--websocket-port", String(websocketPort)], {
+  // Access the actual extension tab through Mozilla's test driver in this temporary profile.
+  const driver = spawn(env.TRACKERCUT_GECKO, [
+    "--host", "127.0.0.1", "--port", String(port), "--websocket-port", String(websocketPort), "--allow-system-access"
+  ], {
     stdio: env.TRACKERCUT_DEBUG ? "inherit" : "ignore"
   });
   const request = async (path, method = "GET", body) => {
@@ -439,21 +562,26 @@ async function testFirefox() {
   let socket;
   try {
     await until(() => request("/status").catch(() => null));
+    const manifest = JSON.parse(await readFile(join(build, "firefox", "manifest.json"), "utf8"));
+    const extensionHost = "9e066862-a259-4fc7-bcff-a620049e9baf";
     const session = await request("/session", "POST", { capabilities: { alwaysMatch: {
       browserName: "firefox",
       webSocketUrl: true,
       "moz:firefoxOptions": { binary: env.TRACKERCUT_FIREFOX, args: ["-headless"], prefs: {
-        "dom.events.testing.asyncClipboard": true
+        "dom.events.testing.asyncClipboard": true,
+        "extensions.webextensions.uuids": JSON.stringify({ [manifest.browser_specific_settings.gecko.id]: extensionHost })
       } }
     } } });
     sessionId = session.sessionId;
     const command = (path, method, body) => request("/session/" + sessionId + path, method, body);
+    if (visualDirectory) await command("/window/rect", "POST", { width: 1280, height: 1000 });
     const install = async (name, path) => {
       const addon = join(temporary, name + ".zip");
       execFileSync("zip", ["-qr", addon, "."], { cwd: path });
       return command("/moz/addon/install", "POST", { path: addon, temporary: true });
     };
-    const original = await install("trackercut", join(build, "firefox"));
+    const mainTab = await command("/window");
+    const original = await install("trackercut", await reviewPath("firefox"));
 
     socket = new WebSocket(session.capabilities.webSocketUrl);
     const opened = new Promise((resolve, reject) => {
@@ -496,6 +624,24 @@ async function testFirefox() {
     assert.equal(await evaluate("navigator.clipboard.readText()"), clean);
     const html = await evaluate(`(async () => (await (await navigator.clipboard.read())[0].getType("text/html")).text())()`);
     assert.ok(html.includes("Source primaire") && html.includes(clean) && !html.includes("utm_source"), html);
+    const { handle: popupTab } = await command("/window/new", "POST", { type: "tab" });
+    await command("/window", "POST", { handle: popupTab });
+    await navigate(`moz-extension://${extensionHost}/popup.html`);
+    await click("#open-article");
+    const articleTab = await until(async () => (await command("/window/handles"))
+      .find(handle => handle !== mainTab && handle !== popupTab));
+    await command("/window", "POST", { handle: articleTab });
+    assert.match(await command("/url"), /^moz-extension:\/\/[^/]+\/article\.html$/);
+    const articleLocale = await verifyArticle(evaluate, click, visualDirectory && (async (locale, format) => {
+      const shot = await command("/screenshot");
+      await writeFile(join(visualDirectory, `article-${format}-firefox-${locale}.png`), Buffer.from(shot, "base64"));
+    }));
+    await command("/window", "DELETE");
+    if ((await command("/window/handles")).includes(popupTab)) {
+      await command("/window", "POST", { handle: popupTab });
+      await command("/window", "DELETE");
+    }
+    await command("/window", "POST", { handle: mainTab });
     await command("/url", "POST", { url: "https://example.org/fixture" });
     assert.equal(await evaluate("document.querySelector('#original').href"), tracked + "#section");
     await command("/url", "POST", { url: "https://x.com/fixture" });
@@ -516,7 +662,7 @@ async function testFirefox() {
     await delay(550);
     await verifyNavigation(navigate, evaluate);
     console.log("Firefox " + session.capabilities.browserVersion +
-      " · ChatGPT, clipboard, generic site, X, web-wide navigation");
+      " · ChatGPT, clipboard, generic site, X, web-wide navigation, Markdown and HTML (" + articleLocale + ")");
   } finally {
     socket?.close();
     if (sessionId) await request("/session/" + sessionId, "DELETE").catch(() => {});

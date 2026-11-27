@@ -1,0 +1,119 @@
+[
+  {
+    "id": "inline-link-with-title-and-balanced-parentheses",
+    "input": "**[Source](https://example.org/a(b)?utm_source=chatgpt.com&lang=fr#figure \"Titre\")**",
+    "expected": "**[Source](https://example.org/a(b)?lang=fr#figure \"Titre\")**",
+    "removed": [["utm_source"]]
+  },
+  {
+    "id": "reference-link-and-footnote-link",
+    "input": "[Rapport][source] et [^1].\n\n[source]: <https://example.org/?x=1&fbclid=demo> 'Titre'\n\n[^1]: [Lien](https://example.org/?gclid=demo)",
+    "expected": "[Rapport][source] et [^1].\n\n[source]: <https://example.org/?x=1> 'Titre'\n\n[^1]: [Lien](https://example.org/)",
+    "removed": [["fbclid"], ["gclid"]]
+  },
+  {
+    "id": "bare-and-angle-links-with-surrounding-punctuation",
+    "input": "Lisez (https://example.org/a?gclid=demo), **https://example.org/b?utm_id=demo** et <https://example.org/c?fbclid=demo#extrait>.",
+    "expected": "Lisez (https://example.org/a), **https://example.org/b** et <https://example.org/c#extrait>.",
+    "removed": [["gclid"], ["utm_id"], ["fbclid"]]
+  },
+  {
+    "id": "bare-links-in-gfm-table",
+    "input": "| Source | Détail |\n| --- | --- |\n|https://example.org/?gclid=demo|x|",
+    "expected": "| Source | Détail |\n| --- | --- |\n|https://example.org/|x|",
+    "removed": [["gclid"]]
+  },
+  {
+    "id": "bare-path-punctuation-would-change-the-destination",
+    "input": "Lisez https://example.org/report.?gclid=keep et [l’article](https://example.org/other?gclid=demo).",
+    "expected": "Lisez https://example.org/report.?gclid=keep et [l’article](https://example.org/other).",
+    "removed": [["gclid"]]
+  },
+  {
+    "id": "yaml-bom-and-crlf-kept",
+    "input": "\uFEFF---\r\nsource: https://example.org/?utm_source=keep\r\n---\r\n\r\n[Article](https://example.org/?utm_source=chatgpt.com)\r\n",
+    "expected": "\uFEFF---\r\nsource: https://example.org/?utm_source=keep\r\n---\r\n\r\n[Article](https://example.org/)\r\n",
+    "removed": [["utm_source"]]
+  },
+  {
+    "id": "toml-frontmatter-kept",
+    "input": "+++\nsource = 'https://example.org/?utm_medium=keep'\n+++\n\n<https://example.org/?utm_medium=demo>",
+    "expected": "+++\nsource = 'https://example.org/?utm_medium=keep'\n+++\n\n<https://example.org/>",
+    "removed": [["utm_medium"]]
+  },
+  {
+    "id": "code-fences-inline-indented-and-quoted-kept",
+    "input": "`https://example.org/?gclid=keep`\n\n    https://example.org/?gclid=keep\n\n> ```md\n> [Titre](https://example.org/?gclid=keep)\n> ```\n\n~~~\nhttps://example.org/?gclid=keep\n~~~",
+    "removed": []
+  },
+  {
+    "id": "raw-html-title-and-comments-kept",
+    "input": "<!-- https://example.org/?gclid=keep -->\n\n<a href=\"https://example.org/?gclid=keep\">source</a>\n\n[link](https://example.org/?gclid=demo \"https://example.org/?utm_source=title\")",
+    "expected": "<!-- https://example.org/?gclid=keep -->\n\n<a href=\"https://example.org/?gclid=keep\">source</a>\n\n[link](https://example.org/ \"https://example.org/?utm_source=title\")",
+    "removed": [["gclid"]]
+  },
+  {
+    "id": "entity-delimiters-preserve-markdown-source",
+    "input": "[Référence](https://example.org/?x=1&amp;gclid=demo&#38;y=2&z=3#note)",
+    "expected": "[Référence](https://example.org/?x=1&amp;y=2&z=3#note)",
+    "removed": [["gclid"]]
+  },
+  {
+    "id": "escaped-parentheses-and-percent-encoded-parameters",
+    "input": "[Link](https://example.org/a\\(b\\)?%75tm_source=demo&x=a%20b&x=a+b#%E9)",
+    "expected": "[Link](https://example.org/a\\(b\\)?x=a%20b&x=a+b#%E9)",
+    "removed": [["utm_source"]]
+  },
+  {
+    "id": "campaign-and-click-identifiers",
+    "input": "[Article](https://example.org/?UTM_SOURCE=demo&gclid=one&gclid=two&lang=fr&fbclid=demo#details)",
+    "expected": "[Article](https://example.org/?lang=fr#details)",
+    "removed": [["utm_source", "gclid", "fbclid"]]
+  },
+  {
+    "id": "affiliate-parameters-scoped-to-merchants",
+    "input": "[Amazon](https://www.amazon.fr/dp/EXAMPLE?tag=sample-21&th=1) [eBay](https://www.ebay.fr/itm/123?campid=demo&var=45#details) [Autre](https://www.amazon.fr.example.org/?tag=label&ref=manual)",
+    "expected": "[Amazon](https://www.amazon.fr/dp/EXAMPLE?th=1) [eBay](https://www.ebay.fr/itm/123?var=45#details) [Autre](https://www.amazon.fr.example.org/?tag=label&ref=manual)",
+    "removed": [["tag"], ["campid"]]
+  },
+  {
+    "id": "signed-url-and-oauth-state-kept",
+    "input": "[AWS](https://example.org/file?utm_source=keep&X-Amz-Signature=placeholder)\n[OAuth](https://example.org/?state=placeholder&gclid=keep)",
+    "removed": [],
+    "protected": 2
+  },
+  {
+    "id": "encoded-authentication-markers-kept",
+    "input": "[Signed](https://example.org/?gclid=keep&amp;%73ig=placeholder)\n<https://example.org/a?gclid=keep&amp;sig=placeholder>\nhttps://example.org/?state=placeholder&fbclid=keep",
+    "removed": [],
+    "protected": 3
+  },
+  {
+    "id": "credentials-kept",
+    "input": "[Account](https://user:placeholder@example.org/a?utm_source=keep)",
+    "removed": [],
+    "protected": 1
+  },
+  {
+    "id": "fragment-relative-and-non-http-kept",
+    "input": "[A](https://example.org/a#?gclid=keep) [B](/about?gclid=keep) [C](//example.org/?gclid=keep) [D](mailto:test@example.org?gclid=keep) [E](javascript:alert%281%29)",
+    "removed": []
+  },
+  {
+    "id": "images-and-multiple-links-on-a-line",
+    "input": "![Titre](https://example.org/photo.png?utm_source=demo&width=200) puis [lien](https://example.org/?gclid=demo)",
+    "expected": "![Titre](https://example.org/photo.png?width=200) puis [lien](https://example.org/)",
+    "removed": [["utm_source"], ["gclid"]]
+  },
+  {
+    "id": "non-ascii-and-utf16-offsets",
+    "input": "Été 🧪 [source](https://example.org/été?utm_source=demo&lang=日本語#图)",
+    "expected": "Été 🧪 [source](https://example.org/été?lang=日本語#图)",
+    "removed": [["utm_source"]]
+  },
+  {
+    "id": "redirect-parameter-value-and-empty-link",
+    "input": "[Redirection](https://example.org/?url=https%3A%2F%2Fexample.net%2F%3Futm_source%3Dkeep) [Vide]()",
+    "removed": []
+  }
+]

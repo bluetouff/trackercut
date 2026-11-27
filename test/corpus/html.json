@@ -1,0 +1,61 @@
+[
+  {
+    "id": "quoted-html-and-entity-delimiters",
+    "input": "<p class='lead'><a HREF = \"https://example.org/?x=1&amp;fbclid=demo&amp;y=2#details\" title='Title'>Source</a></p>",
+    "expected": "<p class='lead'><a HREF = \"https://example.org/?x=1&amp;y=2#details\" title='Title'>Source</a></p>",
+    "removed": [["fbclid"]]
+  },
+  {
+    "id": "wordpress-paragraph-and-link-metadata-are-handled-separately",
+    "input": "<!-- wp:paragraph {\"align\":\"center\"} -->\n<p><a href='https://example.org/?gclid=demo'>Source</a></p>\n<!-- /wp:paragraph -->\n<!-- wp:plugin/card {\"url\":\"https://example.org/?gclid=keep\"} -->\n<a href='https://example.org/?gclid=keep'>Card</a>\n<!-- /wp:plugin/card -->",
+    "expected": "<!-- wp:paragraph {\"align\":\"center\"} -->\n<p><a href='https://example.org/'>Source</a></p>\n<!-- /wp:paragraph -->\n<!-- wp:plugin/card {\"url\":\"https://example.org/?gclid=keep\"} -->\n<a href='https://example.org/?gclid=keep'>Card</a>\n<!-- /wp:plugin/card -->",
+    "removed": [["gclid"]],
+    "protected": 1,
+    "reasons": ["metadata"]
+  },
+  {
+    "id": "wordpress-nested-and-self-closing-blocks",
+    "input": "<!-- wp:group {\"inner\":{\"url\":\"https://example.org/?fbclid=keep\"}} -->\n<!-- wp:paragraph --><p><a href='https://example.org/?fbclid=keep'>Item</a></p><!-- /wp:paragraph -->\n<!-- /wp:group -->\n<!-- wp:embed {\"url\":\"https://example.org/?fbclid=keep\"} /-->\n<a href='https://example.org/?fbclid=demo'>After</a>",
+    "expected": "<!-- wp:group {\"inner\":{\"url\":\"https://example.org/?fbclid=keep\"}} -->\n<!-- wp:paragraph --><p><a href='https://example.org/?fbclid=keep'>Item</a></p><!-- /wp:paragraph -->\n<!-- /wp:group -->\n<!-- wp:embed {\"url\":\"https://example.org/?fbclid=keep\"} /-->\n<a href='https://example.org/'>After</a>",
+    "removed": [["fbclid"]],
+    "protected": 1,
+    "reasons": ["metadata"]
+  },
+  {
+    "id": "html-signed-addresses-and-relative-destinations",
+    "input": "<a href='https://example.org/file?X-Amz-Signature=placeholder&amp;utm_source=keep'>Signed</a><a href='/page?gclid=keep'>Relative</a><a href='javascript:alert(1)'>JavaScript</a>",
+    "removed": [],
+    "protected": 1,
+    "reasons": ["url"]
+  },
+  {
+    "id": "html-scripts-comments-templates-and-assets-kept",
+    "input": "<script>const sample = \"<a href='https://example.org/?gclid=keep'>Example</a>\";</script>\n<!-- <a href='https://example.org/?gclid=keep'>Example</a> -->\n<template><a href='https://example.org/?gclid=keep'>Example</a></template>\n<img src='https://example.org/photo.png?utm_source=keep'>\n<iframe src='https://example.org/?gclid=keep'></iframe>",
+    "removed": []
+  },
+  {
+    "id": "single-quoted-and-area-destinations",
+    "input": "<map name='m'><area href='https://www.ebay.fr/itm/123?campid=demo&amp;var=5#photo'></map>",
+    "expected": "<map name='m'><area href='https://www.ebay.fr/itm/123?var=5#photo'></map>",
+    "removed": [["campid"]]
+  },
+  {
+    "id": "html-multiline-layout-and-unicode",
+    "input": "<p>Été 🧪</p>\r\n<a\r\n href = \r\n \"https://example.org/été?gclid=demo&lang=日本語\">Lire</a>",
+    "expected": "<p>Été 🧪</p>\r\n<a\r\n href = \r\n \"https://example.org/été?lang=日本語\">Lire</a>",
+    "removed": [["gclid"]]
+  },
+  {
+    "id": "unquoted-html-and-numeric-ampersand",
+    "input": "<a href=https://example.org/?a=1&#38;utm_source=demo&amp;b=2>link</a>",
+    "expected": "<a href=https://example.org/?a=1&#38;b=2>link</a>",
+    "removed": [["utm_source"]]
+  },
+  {
+    "id": "malformed-attributes-are-preserved",
+    "input": "<a href='https://example.org/?a=1&#38gclid=keep'>link</a>\n<a href='https://example.org/?sig=keep&gclid=keep'>signed</a>",
+    "removed": [],
+    "protected": 1,
+    "reasons": ["url"]
+  }
+]

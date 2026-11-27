@@ -1,11 +1,9 @@
 import test from "node:test";
 import { strict as assert } from "node:assert";
-import { readFile } from "node:fs/promises";
-import vm from "node:vm";
+import trackerRules from "../tracker-rules.json" with { type: "json" };
+import { createUrlCleaner } from "../url-engine.mjs";
 
-const source = await readFile(new URL("../extension/url.js", import.meta.url), "utf8");
-const trackerRules = JSON.parse(await readFile(new URL("../tracker-rules.json", import.meta.url), "utf8"));
-const { cleanUrl, cleanText, inspect } = vm.runInNewContext(source + "\nLiensClairsURL", { URL, trackerRules });
+const { cleanUrl, cleanText, inspect } = createUrlCleaner(trackerRules);
 
 const cases = [
   ["https://example.org/a?utm_source=chatgpt.com", "https://example.org/a"],

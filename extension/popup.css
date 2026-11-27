@@ -102,3 +102,10 @@ textarea { resize: none; overflow-wrap: anywhere; }
 input:focus-visible, textarea:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 #inspect-parameters { padding-inline-start: 18px; margin: 6px 0 10px; font: 12px/1.55 ui-monospace, monospace; }
 #inspect-parameters span { color: var(--quiet); font: 12px system-ui, sans-serif; }
+.article-link {
+  margin: 0;
+  background: var(--panel);
+  border-color: var(--line);
+  color: var(--ink);
+}
+.article-link:hover { border-color: var(--accent); }

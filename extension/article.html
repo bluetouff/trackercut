@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TrackerCut</title>
+  <link rel="stylesheet" href="popup.css">
+  <link rel="stylesheet" href="article.css">
+  <script defer src="article.js"></script>
+</head>
+<body>
+  <main class="article">
+    <header class="brand">
+      <img src="icon48.png" width="36" height="36" alt="">
+      <span>TrackerCut</span>
+    </header>
+    <section aria-labelledby="article-heading">
+      <div class="article-heading">
+        <div>
+          <h1 id="article-heading" data-msg="articleTitle">Article inspector</h1>
+          <p class="intro" data-msg="articleIntro"></p>
+        </div>
+        <div class="format-field">
+          <label for="article-format" data-msg="articleFormat"></label>
+          <select id="article-format">
+            <option value="markdown" data-msg="articleMarkdown"></option>
+            <option value="html" data-msg="articleHtml"></option>
+          </select>
+        </div>
+      </div>
+      <form id="article-form" autocomplete="off">
+        <div class="editors">
+          <div class="panel editor">
+            <label for="article-input" data-msg="articleInput"></label>
+            <textarea id="article-input" rows="8" spellcheck="false" required data-placeholder="articlePlaceholder"></textarea>
+            <div class="actions">
+              <button id="analyze" type="submit" data-msg="articleAnalyze"></button>
+              <button id="clear" class="secondary" type="reset" data-msg="articleClear"></button>
+            </div>
+          </div>
+          <div class="panel editor">
+            <label for="article-output" data-msg="articleOutput"></label>
+            <textarea id="article-output" rows="8" spellcheck="false" readonly data-placeholder="articleOutputPlaceholder"></textarea>
+            <div class="actions">
+              <button id="copy-article" type="button" disabled data-msg="articleCopy"></button>
+              <p id="copy-status" role="status"></p>
+            </div>
+          </div>
+        </div>
+      </form>
+      <p id="article-status" class="status" role="status"></p>
+    </section>
+    <section id="article-review" hidden aria-labelledby="review-heading">
+      <div class="review-heading">
+        <h2 id="review-heading" data-msg="articleReview"></h2>
+        <ul class="counts">
+          <li><span data-msg="articleChangedCount"></span> <strong id="changed-count"></strong></li>
+          <li><span data-msg="articleProtectedCount"></span> <strong id="protected-count"></strong></li>
+        </ul>
+      </div>
+      <ol id="article-changes" class="change-list"></ol>
+      <button id="show-more" class="secondary" type="button" data-msg="articleMore" hidden></button>
+    </section>
+    <section id="article-report" class="panel report" hidden aria-labelledby="report-heading">
+      <h2 id="report-heading" data-msg="articleReport"></h2>
+      <p data-msg="articleReportHelp"></p>
+      <label for="report-text" class="sr-only" data-msg="articleReport"></label>
+      <textarea id="report-text" rows="5" spellcheck="false" autocomplete="off"></textarea>
+      <div class="actions">
+        <button id="copy-report" type="button" data-msg="articleReportCopy"></button>
+        <p id="report-status" role="status"></p>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

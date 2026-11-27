@@ -11,6 +11,10 @@ document.documentElement.lang = msg("locale");
 document.title = msg("name");
 for (const node of document.querySelectorAll("[data-msg]")) node.textContent = msg(node.dataset.msg);
 
+document.querySelector("#open-article").addEventListener("click", () => {
+  api.tabs.create({ url: api.runtime.getURL("article.html") }).then(() => window.close());
+});
+
 function show(active, label, explanation) {
   state.textContent = msg(label);
   state.dataset.active = active;
