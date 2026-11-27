@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Liens clairs · Test X</title>
+<body>
+<main>
+  <article data-testid="tweetText">
+    <a id="title" href="https://t.co/inline1" title="https://example.org/guide?utm_source=chatgpt.com"><span>example.org/g…</span></a>
+    <a id="meta" href="https://t.co/meta1"><span>example.org/r…</span></a>
+    <a id="unknown" href="https://t.co/unknown">https://t.co/unknown</a>
+    <a id="invalid" href="https://t.co/unsafe" data-expanded-url="javascript:alert(1)">https://t.co/unsafe</a>
+    <a id="ignored" href="https://t.co/ignored">https://t.co/ignored</a>
+    <a id="lookalike" href="https://not-t.co/lookalike" title="https://example.org/faux">Autre lien</a>
+    <a id="preloaded" href="https://t.co/preload1">example.org/p…</a>
+    <a id="direct" href="/info?utm_source=x.com&language=fr#part">Lien ordinaire</a>
+  </article>
+  <article data-testid="card.wrapper"><a href="https://t.co/card1" id="card"><em>Aperçu de la source</em></a></article>
+</main>
+<script type="application/x-liens-clairs-fixture" data-tsr-stream-part>
+{graphqlRequestStream:[],result:{kind:"Result.Ok",value:"{\"data\":{\"url\":\"https://t.co/preload1\",\"expanded_url\":\"https://example.org/precharge?utm_source=x.com\"}}"}}
+</script>
+<script>
+fetch("/i/api/graphql/test/TweetDetail").then(response => response.json()).then(data => {
+  document.body.dataset.fetch = String(data.data.entities.urls.length);
+});
+const xhr = new XMLHttpRequest();
+xhr.open("GET", "/i/api/graphql/test/UserTweets");
+xhr.onload = () => { document.body.dataset.xhr = "intact"; };
+xhr.send();
+fetch("/i/api/graphql/test/DirectMessages").then(response => response.json());
+</script>
+</body>
+</html>

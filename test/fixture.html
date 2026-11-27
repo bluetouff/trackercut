@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<meta charset="utf-8">
+<title>Liens clairs · Page de test</title>
+<body>
+<main>
+  <article data-message-author-role="assistant">
+    <a id="original" href="https://example.org/destination?utm_source=chatgpt.com&x=a%20b#section">Consulter la source</a>
+    <p><code id="plain">https://example.org/article?utm_source=chatgpt.com</code></p>
+    <pre><span class="cm-line" id="split"><span>https://example.org/rapport?ut</span><span>m_source=chat</span><b>gpt.com&amp;x=7</b></span></pre>
+    <p id="dynamic"></p>
+    <a id="rewrite" href="https://example.org/destination?x=a%20b">Ouvrir la source</a>
+    <button id="copy">Copier les liens</button>
+    <button id="copy-rich">Copier avec la mise en forme</button>
+  </article>
+  <p data-message-author-role="user" id="user">https://example.org/question?utm_source=chatgpt.com</p>
+</main>
+<script>
+const tracked = "https://example.org/destination?utm_source=chatgpt.com&x=a%20b";
+const copy = () => navigator.clipboard.writeText(tracked).then(() => { document.body.dataset.copied = "true" });
+const copyRich = () => navigator.clipboard.write([new ClipboardItem({
+  "text/plain": new Blob([tracked], { type: "text/plain" }),
+  "text/html": new Blob(['<b>Source</b> <a href="' + tracked.replaceAll("&", "&amp;") + '">Source primaire</a>'], { type: "text/html" })
+})]).then(() => { document.body.dataset.richCopied = "true" }).catch(error => { document.body.dataset.richError = error.name });
+document.querySelector("#copy").addEventListener("click", copy);
+document.querySelector("#copy-rich").addEventListener("click", copyRich);
+document.querySelector("#rewrite").addEventListener("click", event => {
+  event.preventDefault();
+  event.currentTarget.href = tracked;
+  document.body.dataset.setter = event.currentTarget.href;
+  event.currentTarget.setAttribute("href", tracked);
+  document.body.dataset.attribute = event.currentTarget.href;
+  document.body.dataset.clicked = "true";
+});
+</script>
+</body>
+</html>

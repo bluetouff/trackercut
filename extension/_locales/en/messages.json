@@ -1,0 +1,17 @@
+{
+  "name": { "message": "Liens clairs" },
+  "description": { "message": "Cleans displayed and copied URLs in ChatGPT, and links on sites you enable." },
+  "active": { "message": "On" },
+  "inactive": { "message": "Off" },
+  "automatic": { "message": "Automatic" },
+  "unavailable": { "message": "Page unavailable" },
+  "chatgpt": { "message": "Links, displayed URLs and copied text are cleaned locally." },
+  "chatgptAccess": { "message": "Allow access to chatgpt.com in the extension settings." },
+  "restricted": { "message": "Your browser limits access to this page." },
+  "enabledSite": { "message": "Known tracking parameters are removed from links on this site." },
+  "optionalSite": { "message": "Link cleaning requires access to this domain." },
+  "enable": { "message": "Enable on this site" },
+  "disable": { "message": "Disable on this site" },
+  "reload": { "message": "Reload this page to start cleaning links." },
+  "failed": { "message": "The setting could not be changed. Try again from a regular web page." }
+}

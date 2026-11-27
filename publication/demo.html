@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Liens clairs · Démonstration</title>
+<style>
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #15281f; background: #eaf1eb; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; padding: clamp(22px, 5vw, 64px); }
+main { max-width: 1080px; margin: 0 auto; }
+header { display: flex; align-items: center; gap: 13px; font-size: 23px; font-weight: 660; }
+header img { width: 54px; height: 54px; }
+h1 { max-width: 900px; margin: 25px 0 8px; font-size: clamp(35px, 5vw, 65px); line-height: 1.03; letter-spacing: -.055em; }
+p { margin: 0; }
+.intro { max-width: 730px; font-size: clamp(17px, 1.7vw, 22px); line-height: 1.45; color: #455c50; }
+.panel { margin-top: 38px; border-radius: 22px; border: 1px solid #bccbc0; background: #fff; overflow: hidden; }
+.row { padding: 25px 29px; }
+.row + .row { border-top: 1px solid #d2ded5; background: #f8fbf8; }
+.label { margin-bottom: 11px; color: #45594d; font-size: 16px; font-weight: 660; }
+code { display: block; padding: 15px 17px; border-radius: 9px; background: #edf1ee; font: clamp(13px,1.65vw,21px)/1.45 ui-monospace, monospace; overflow-wrap: anywhere; }
+.active code { color: #124831; background: #e1f4e9; }
+footer { margin-top: 22px; color: #41594b; font-size: 15px; }
+</style>
+</head>
+<body>
+<main>
+  <header><img src="__ICON__" alt="">Liens clairs</header>
+  <h1>Des URL propres dans ChatGPT</h1>
+  <p class="intro">L’adresse est nettoyée dans la réponse et reste propre à la copie.</p>
+  <div class="panel">
+    <div class="row">
+      <p class="label">Sans l’extension</p>
+      <code>https://example.org/rapport?lang=fr&amp;utm_source=chatgpt.com#donnees</code>
+    </div>
+    <div class="row active" data-message-author-role="assistant">
+      <p class="label">Avec Liens clairs</p>
+      <code id="demo-output">https://example.org/rapport?lang=fr&amp;utm_source=chatgpt.com#donnees</code>
+    </div>
+  </div>
+  <footer>Démonstration sur une page de test · L’URL d’exemple et son fragment sont conservés.</footer>
+</main>
+</body>
+</html>

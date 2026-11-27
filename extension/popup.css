@@ -1,0 +1,82 @@
+:root {
+  color-scheme: light dark;
+  --page: #f4f7f4;
+  --panel: #ffffff;
+  --ink: #17251e;
+  --quiet: #526059;
+  --line: #dce5df;
+  --accent: #176044;
+  --on-bg: #d8f2e4;
+  --on-text: #125239;
+  --off-bg: #e8eeea;
+  --off-text: #42544a;
+  font-family: system-ui, sans-serif;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #131d18;
+    --panel: #1a2821;
+    --ink: #eef6f1;
+    --quiet: #b7c7bd;
+    --line: #3c5044;
+    --accent: #26694e;
+    --on-bg: #214d3b;
+    --on-text: #c2f1d8;
+    --off-bg: #34443a;
+    --off-text: #dde8e1;
+  }
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+body {
+  margin: 0;
+  padding: 14px;
+  width: min(310px, 100vw);
+  background: var(--page);
+  color: var(--ink);
+}
+
+header, .site { display: flex; align-items: center; }
+header { gap: 7px; margin-bottom: 10px; }
+h1 { margin: 0; font-size: 17px; font-weight: 690; letter-spacing: -.025em; }
+
+main {
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--panel);
+}
+
+.site { justify-content: space-between; gap: 8px; }
+#hostname { overflow-wrap: anywhere; font-size: 14px; font-weight: 650; }
+.state {
+  flex: none;
+  border-radius: 6px;
+  background: var(--off-bg);
+  color: var(--off-text);
+  padding: 3px 7px;
+  font-size: 11px;
+  font-weight: 680;
+}
+.state[data-active="true"] { background: var(--on-bg); color: var(--on-text); }
+.state:empty { display: none; }
+
+p { margin: 7px 0 0; color: var(--quiet); font-size: 12px; line-height: 1.5; }
+
+button {
+  margin-top: 12px;
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  cursor: pointer;
+  font: 650 12px system-ui, sans-serif;
+}
+button[data-active="true"] { background: var(--panel); border-color: var(--line); color: var(--ink); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .65; cursor: wait; }

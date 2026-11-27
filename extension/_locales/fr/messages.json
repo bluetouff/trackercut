@@ -1,0 +1,17 @@
+{
+  "name": { "message": "Liens clairs" },
+  "description": { "message": "Nettoie les URL affichées et copiées dans ChatGPT, et les liens sur les sites que vous activez." },
+  "active": { "message": "Actif" },
+  "inactive": { "message": "Inactif" },
+  "automatic": { "message": "Automatique" },
+  "unavailable": { "message": "Page indisponible" },
+  "chatgpt": { "message": "Les liens, les URL affichées et le texte copié sont nettoyés localement." },
+  "chatgptAccess": { "message": "Autorisez l’accès à chatgpt.com dans les réglages de l’extension." },
+  "restricted": { "message": "Le navigateur limite l’accès à cette page." },
+  "enabledSite": { "message": "Les paramètres de suivi connus sont retirés des liens de ce site." },
+  "optionalSite": { "message": "Le nettoyage des liens nécessite l’accès à ce domaine." },
+  "enable": { "message": "Activer sur ce site" },
+  "disable": { "message": "Désactiver sur ce site" },
+  "reload": { "message": "Rechargez cette page pour appliquer le nettoyage." },
+  "failed": { "message": "Le réglage n’a pas pu être appliqué. Réessayez depuis une page web ordinaire." }
+}
