@@ -1,36 +1,47 @@
 "use strict";
 
-(() => {
+function installPageHooks({ links = false } = {}) {
   const { cleanText, cleanUrl } = LiensClairsURL;
-  const cleanHref = value => cleanUrl(value, document.baseURI);
+  let active = true;
+  const undo = [];
+  const cleanHref = value => active ? cleanUrl(value, document.baseURI) : value;
 
   function wrapMethod(target, name, wrap) {
     const descriptor = target && Object.getOwnPropertyDescriptor(target, name);
     if (!descriptor || typeof descriptor.value !== "function") return;
-    Object.defineProperty(target, name, { ...descriptor, value: wrap(descriptor.value) });
-  }
-
-  for (const prototype of [HTMLAnchorElement.prototype, HTMLAreaElement.prototype]) {
-    const href = Object.getOwnPropertyDescriptor(prototype, "href");
-    Object.defineProperty(prototype, "href", {
-      ...href,
-      set(value) {
-        return href.set.call(this, cleanHref(value));
+    const value = wrap(descriptor.value);
+    Object.defineProperty(target, name, { ...descriptor, value });
+    undo.push(() => {
+      if (Object.getOwnPropertyDescriptor(target, name)?.value === value) {
+        Object.defineProperty(target, name, descriptor);
       }
     });
   }
 
   const setAttribute = Element.prototype.setAttribute;
-  wrapMethod(Element.prototype, "setAttribute", original => function (name, value) {
-    const isLink = this instanceof HTMLAnchorElement || this instanceof HTMLAreaElement;
-    return original.call(this, name, isLink && typeof name === "string" &&
-      name.toLowerCase() === "href" ? cleanHref(value) : value);
-  });
-
-  wrapMethod(window, "open", original => function (...args) {
-    if (args.length) args[0] = cleanHref(args[0]);
-    return original.apply(this, args);
-  });
+  if (links) {
+    for (const prototype of [HTMLAnchorElement.prototype, HTMLAreaElement.prototype]) {
+      const href = Object.getOwnPropertyDescriptor(prototype, "href");
+      const setter = function (value) {
+        return href.set.call(this, cleanHref(value));
+      };
+      Object.defineProperty(prototype, "href", { ...href, set: setter });
+      undo.push(() => {
+        if (Object.getOwnPropertyDescriptor(prototype, "href")?.set === setter) {
+          Object.defineProperty(prototype, "href", href);
+        }
+      });
+    }
+    wrapMethod(Element.prototype, "setAttribute", original => function (name, value) {
+      const isLink = this instanceof HTMLAnchorElement || this instanceof HTMLAreaElement;
+      return original.call(this, name, isLink && typeof name === "string" &&
+        name.toLowerCase() === "href" ? cleanHref(value) : value);
+    });
+    wrapMethod(window, "open", original => function (...args) {
+      if (args.length) args[0] = cleanHref(args[0]);
+      return original.apply(this, args);
+    });
+  }
 
   function cleanHTML(html) {
     // Template contents stay inert and are never inserted into the live page.
@@ -57,10 +68,10 @@
 
   const clipboard = globalThis.Clipboard?.prototype;
   wrapMethod(clipboard, "writeText", original => function (value) {
-    return arguments.length ? original.call(this, cleanText(value)) : original.call(this);
+    return active && arguments.length ? original.call(this, cleanText(value)) : original.apply(this, arguments);
   });
   wrapMethod(clipboard, "write", original => function (items) {
-    if (!Array.isArray(items) || !globalThis.ClipboardItem) return original.apply(this, arguments);
+    if (!active || !Array.isArray(items) || !globalThis.ClipboardItem) return original.apply(this, arguments);
     let cleanedItems;
     try {
       cleanedItems = items.map(item => {
@@ -88,4 +99,8 @@
     // Call synchronously to retain the activation of the native Copy button.
     return original.call(this, cleanedItems);
   });
-})();
+  return () => {
+    active = false;
+    undo.reverse().forEach(restore => restore());
+  };
+}

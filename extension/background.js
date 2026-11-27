@@ -1,9 +1,10 @@
 "use strict";
 
-if (typeof importScripts === "function") importScripts("sites.js");
+if (typeof importScripts === "function") importScripts("sites.js", "navigation-rules.js");
 
 const api = LC_API;
 const generalScripts = ["site-content.js"];
+const generalPageScripts = ["site-page.js"];
 const operations = new Map();
 
 function concretePattern(pattern) {
@@ -13,17 +14,16 @@ function concretePattern(pattern) {
 
 async function isRegistered(pattern) {
   const id = lcRegistrationId(pattern);
-  return api.scripting.getRegisteredContentScripts({ ids: [id, id + "-x"] });
+  if (!api.scripting) return [];
+  return api.scripting.getRegisteredContentScripts({ ids: [id, id + "-page", id + "-x"] });
 }
 
 async function register(pattern) {
   const id = lcRegistrationId(pattern);
-  const scripts = [{
-    id,
-    matches: [pattern],
-    js: generalScripts,
-    runAt: "document_start"
-  }];
+  const scripts = [
+    { id, matches: [pattern], js: generalScripts, runAt: "document_start" },
+    { id: id + "-page", matches: [pattern], js: generalPageScripts, world: "MAIN", runAt: "document_start" }
+  ];
   if (lcIsX(pattern)) scripts.push({
     id: id + "-x",
     matches: [pattern],
@@ -45,6 +45,7 @@ async function unregister(pattern) {
 async function startInTab(pattern, tab) {
   if (lcSitePattern(tab?.url) !== pattern) return false;
   await api.scripting.executeScript({ target: { tabId: tab.id }, files: generalScripts });
+  await api.scripting.executeScript({ target: { tabId: tab.id }, files: generalPageScripts, world: "MAIN" });
   return true;
 }
 
@@ -62,7 +63,7 @@ async function configure(message) {
 
   return sequence(pattern, async () => {
     if (enable) {
-      if (!await api.permissions.contains({ origins: [pattern] })) return { ok: false };
+      if (!await api.permissions.contains(tcSiteGrant(pattern))) return { ok: false };
       try {
         await register(pattern);
       } catch (error) {
@@ -85,17 +86,51 @@ async function configure(message) {
   });
 }
 
+function configureGlobal(enable) {
+  if (typeof enable !== "boolean") return Promise.resolve({ ok: false });
+  return sequence(TC_NAVIGATION, async () => {
+    if (enable) {
+      if (!await api.permissions.contains(TC_GLOBAL)) return { ok: false };
+      try {
+        await setNavigationRules(true);
+      } catch (error) {
+        await api.permissions.remove(TC_GLOBAL);
+        throw error;
+      }
+    } else {
+      await setNavigationRules(false);
+      await api.permissions.remove(TC_GLOBAL);
+    }
+    return { ok: true };
+  });
+}
+
+async function setNavigationRules(enable) {
+  const network = api.declarativeNetRequest;
+  if (!network) return;
+  const current = await network.getDynamicRules();
+  await network.updateDynamicRules({
+    removeRuleIds: current.map(rule => rule.id),
+    addRules: enable ? tcNavigationRules : []
+  });
+}
+
 api.runtime.onMessage.addListener((message, sender, respond) => {
-  if (message?.type !== "liens-clairs-configure" ||
-      sender.url !== api.runtime.getURL("popup.html")) return false;
-  configure(message).then(respond, () => respond({ ok: false }));
+  if (sender.url !== api.runtime.getURL("popup.html")) return false;
+  let action;
+  if (message?.type === "liens-clairs-configure") action = configure(message);
+  else if (message?.type === "trackercut-configure-global") action = configureGlobal(message.enable);
+  else return false;
+  action.then(respond, () => respond({ ok: false }));
   return true;
 });
 
-api.permissions.onAdded.addListener(({ origins = [] }) => {
+api.permissions.onAdded.addListener(({ origins = [], permissions = [] }) => {
+  if (origins.some(origin => TC_GLOBAL.origins.includes(origin)) ||
+      permissions.includes(TC_GLOBAL.permissions[0])) configureGlobal(true).catch(() => {});
   for (const pattern of origins.filter(concretePattern)) {
     sequence(pattern, async () => {
-      if (!await api.permissions.contains({ origins: [pattern] })) return;
+      if (!await api.permissions.contains(tcSiteGrant(pattern))) return;
       await register(pattern);
       const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true });
       await startInTab(pattern, tab);
@@ -104,16 +139,24 @@ api.permissions.onAdded.addListener(({ origins = [] }) => {
 });
 
 api.runtime.onInstalled.addListener(() => {
+  configureGlobal(true).catch(() => {});
   api.permissions.getAll().then(({ origins = [] }) =>
     Promise.allSettled(origins.filter(concretePattern).map(pattern =>
       sequence(pattern, async () => {
-        if (await api.permissions.contains({ origins: [pattern] })) await register(pattern);
+        if (await api.permissions.contains(tcSiteGrant(pattern))) await register(pattern);
       })
     ))
   ).catch(() => {});
 });
 
 api.permissions.onRemoved.addListener(({ origins = [] }) => {
+  if (origins.some(origin => TC_GLOBAL.origins.includes(origin))) {
+    sequence(TC_NAVIGATION, async () => {
+      if (api.declarativeNetRequest && !await api.permissions.contains(TC_GLOBAL)) {
+        await setNavigationRules(false);
+      }
+    }).catch(() => {});
+  }
   for (const pattern of origins.filter(concretePattern)) {
     sequence(pattern, async () => {
       if (!await api.permissions.contains({ origins: [pattern] })) await unregister(pattern);

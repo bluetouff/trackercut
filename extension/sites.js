@@ -2,6 +2,16 @@
 
 const LC_API = globalThis.browser ?? globalThis.chrome;
 const LC_CHATGPT = "https://chatgpt.com/*";
+const TC_GLOBAL = {
+  permissions: ["declarativeNetRequestWithHostAccess"],
+  origins: ["https://*/*", "http://*/*"]
+};
+const TC_NAVIGATION = "navigation";
+
+async function tcGlobalEnabled() {
+  if (!await LC_API.permissions.contains(TC_GLOBAL)) return false;
+  return (await LC_API.declarativeNetRequest.getDynamicRules()).length > 0;
+}
 
 function lcSitePattern(value) {
   try {
@@ -19,4 +29,8 @@ function lcRegistrationId(pattern) {
 
 function lcIsX(pattern) {
   return /^https:\/\/(?:www\.)?(?:x\.com|twitter\.com)\/\*$/.test(pattern);
+}
+
+function tcSiteGrant(pattern) {
+  return { permissions: ["scripting"], origins: [pattern] };
 }

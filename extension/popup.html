@@ -3,23 +3,48 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Liens clairs</title>
+  <title>TrackerCut</title>
   <link rel="stylesheet" href="popup.css">
   <script defer src="sites.js"></script>
   <script defer src="popup.js"></script>
+  <script defer src="popup-url.js"></script>
 </head>
 <body>
   <header>
     <img src="icon48.png" width="34" height="34" alt="">
-    <h1 data-msg="name">Liens clairs</h1>
+    <h1 data-msg="name">TrackerCut</h1>
   </header>
   <main>
-    <div class="site">
-      <span id="hostname"></span>
-      <span id="state" class="state" role="status" aria-live="polite"></span>
-    </div>
-    <p id="detail"></p>
-    <button id="toggle" type="button" hidden></button>
+    <section class="panel" aria-labelledby="hostname">
+      <div class="site">
+        <h2 id="hostname"></h2>
+        <span id="state" class="state" role="status"></span>
+      </div>
+      <p id="detail"></p>
+      <button id="toggle" type="button" hidden></button>
+    </section>
+    <section class="panel" aria-labelledby="web-heading">
+      <div class="site">
+        <h2 id="web-heading" data-msg="webHeading">Across the web</h2>
+        <span id="web-state" class="state" role="status"></span>
+      </div>
+      <p id="web-detail" data-msg="webAccess"></p>
+      <button id="web-toggle" type="button" hidden></button>
+    </section>
+    <details class="panel">
+      <summary data-msg="inspectHeading">Inspect a link</summary>
+      <form id="inspector">
+        <label for="inspect-url" data-msg="inspectInput">Paste a URL</label>
+        <div class="form-row">
+          <input id="inspect-url" type="text" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+          <button type="submit" data-msg="inspectAction">Check</button>
+        </div>
+        <p id="inspect-status" role="status"></p>
+        <ul id="inspect-parameters" hidden></ul>
+        <label for="inspect-result" data-msg="inspectOutput" id="inspect-output-label" hidden>Clean URL</label>
+        <textarea id="inspect-result" rows="2" readonly hidden></textarea>
+      </form>
+    </details>
   </main>
 </body>
 </html>

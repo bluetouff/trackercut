@@ -1,16 +1,9 @@
 "use strict";
 
 const LiensClairsURL = (() => {
-  const trackers = new Set([
-    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
-    "utm_source_platform", "utm_creative_format", "utm_marketing_tactic",
-    "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "srsltid",
-    "ttclid", "twclid", "igshid", "mc_cid", "mc_eid", "_hsenc", "_hsmi", "mkt_tok"
-  ]);
-  const signatures = new Set([
-    "signature", "sig", "hmac", "oauth_signature", "x-amz-signature",
-    "x-goog-signature", "x-oss-signature", "x-ms-signature", "policy", "key-pair-id"
-  ]);
+  const trackers = new Set(trackerRules.tracking);
+  const signatures = new Set(trackerRules.protected);
+  const empty = { edits: [], removed: [], protected: false };
 
   function parameterName(parameter) {
     const separator = parameter.indexOf("=");
@@ -22,29 +15,37 @@ const LiensClairsURL = (() => {
     }
   }
 
-  function urlEdits(value, base) {
-    if (typeof value !== "string" || (!base && !/^https?:\/\//i.test(value))) return [];
+  function analyze(value, base) {
+    if (typeof value !== "string" || (!base && !/^https?:\/\//i.test(value))) return empty;
     const query = value.indexOf("?");
     const hash = value.indexOf("#");
     const end = hash < 0 ? value.length : hash;
-    if (query < 0 || query >= end) return [];
+    if (query < 0 || query >= end) return empty;
+    let url;
+    try {
+      url = new URL(value, base);
+      if (url.protocol !== "http:" && url.protocol !== "https:") return empty;
+    } catch {
+      return empty;
+    }
 
     const parameters = value.slice(query + 1, end).split("&");
     const names = parameters.map(parameterName);
-    if (!names.some(name => trackers.has(name)) || names.some(name => signatures.has(name))) return [];
-    try {
-      const { protocol } = new URL(value, base);
-      if (protocol !== "http:" && protocol !== "https:") return [];
-    } catch {
-      return [];
+    if (url.username || url.password || names.some(name => signatures.has(name))) {
+      return { ...empty, protected: true };
     }
-
+    const hostname = url.hostname.replace(/\.$/, "");
+    const site = trackerRules.sites.find(rule => rule.domains.some(domain =>
+      hostname === domain || hostname.endsWith("." + domain)));
+    const isTracker = name => trackers.has(name) || Boolean(site?.tracking.includes(name));
+    const removed = [...new Set(names.filter(isTracker))];
+    if (!removed.length) return empty;
     const edits = [];
     let offset = query + 1;
     let removal = null;
     let kept = false;
     for (const [index, parameter] of parameters.entries()) {
-      if (trackers.has(names[index])) {
+      if (isTracker(names[index])) {
         removal ??= offset;
       } else {
         if (removal !== null) edits.push([removal, offset]);
@@ -58,7 +59,7 @@ const LiensClairsURL = (() => {
       const start = kept ? removal - 1 : query === 0 ? 1 : query;
       edits.push([start, end]);
     }
-    return edits;
+    return { edits, removed, protected: false };
   }
 
   function applyEdits(value, edits) {
@@ -89,7 +90,7 @@ const LiensClairsURL = (() => {
           url = url.slice(0, -1).replace(/[.,;:!?]+$/u, "");
         }
       }
-      for (const [start, end] of urlEdits(url)) {
+      for (const [start, end] of analyze(url).edits) {
         edits.push([match.index + start, match.index + end]);
       }
     }
@@ -97,7 +98,11 @@ const LiensClairsURL = (() => {
   }
 
   return {
-    cleanUrl: (value, base) => typeof value === "string" ? applyEdits(value, urlEdits(value, base)) : value,
+    cleanUrl: (value, base) => typeof value === "string" ? applyEdits(value, analyze(value, base).edits) : value,
+    inspect: value => {
+      const { edits, removed, protected: isProtected } = analyze(value);
+      return { url: applyEdits(value, edits), removed, protected: isProtected };
+    },
     cleanText: value => typeof value === "string" ? applyEdits(value, textEdits(value)) : value,
     textEdits
   };

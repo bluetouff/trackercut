@@ -1,0 +1,31 @@
+{
+  "tracking": [
+    "utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content", "utm_id",
+    "utm_source_platform", "utm_creative_format", "utm_marketing_tactic",
+    "fbclid", "gclid", "dclid", "gbraid", "wbraid", "msclkid", "srsltid",
+    "ttclid", "twclid", "igshid", "mc_cid", "mc_eid", "_hsenc", "_hsmi", "mkt_tok"
+  ],
+  "protected": [
+    "signature", "sig", "hmac", "oauth_signature", "x-amz-signature",
+    "x-goog-signature", "x-oss-signature", "x-ms-signature", "policy", "key-pair-id",
+    "access_token", "id_token", "token", "code", "state"
+  ],
+  "sites": [
+    {
+      "domains": [
+        "amazon.com", "amazon.ca", "amazon.com.mx", "amazon.com.br", "amazon.co.uk",
+        "amazon.de", "amazon.fr", "amazon.es", "amazon.it", "amazon.nl", "amazon.pl",
+        "amazon.se", "amazon.com.be", "amazon.ie", "amazon.co.jp", "amazon.in",
+        "amazon.com.au", "amazon.sg", "amazon.ae", "amazon.sa", "amazon.eg", "amazon.com.tr"
+      ],
+      "tracking": ["tag"]
+    },
+    {
+      "domains": [
+        "ebay.com", "ebay.ca", "ebay.co.uk", "ebay.de", "ebay.fr", "ebay.it",
+        "ebay.es", "ebay.ie", "ebay.nl", "ebay.be", "ebay.at", "ebay.ch", "ebay.com.au"
+      ],
+      "tracking": ["mkevt", "mkcid", "mkrid", "campid", "toolid", "customid", "amdata"]
+    }
+  ]
+}

@@ -1,27 +1,29 @@
-# Liens clairs · Politique de confidentialité
+# TrackerCut · Privacy policy / Politique de confidentialité
 
-Version 1.0.0 · 27 novembre 2026
-
-## Français
-
-Liens clairs ne collecte, ne transmet et ne vend aucune donnée. L’extension n’inclut ni compte, ni télémétrie, ni service distant.
-
-Sur chatgpt.com, elle traite localement les liens et les URL visibles dans les réponses. Lorsqu’une page ChatGPT écrit dans le presse-papiers, elle retire les paramètres de suivi connus des URL contenues dans le texte ou le HTML à copier. Elle ne lit pas le contenu déjà présent dans le presse-papiers.
-
-Sur les autres domaines, le nettoyage des liens est déclenché après ton accord. Sur X, l’extension récupère en mémoire les paires d’URL courte et d’adresse complète à partir du contenu de la page et des réponses relatives aux publications que le site a déjà demandées. Ces paires sont effacées quand le document se ferme. L’extension ne demande pas à t.co de résoudre les liens. Le clic d’origine peut toujours passer par t.co et les avertissements de X.
-
-Le navigateur conserve les autorisations de site. Tu peux retirer chacune d’elles par le bouton de l’extension sur le domaine concerné ou dans les réglages du navigateur. L’extension ne stocke ni historique de navigation, ni contenu des conversations, ni liste des URL traitées.
-
-Contact · [Issues du projet](https://github.com/bluetouff/liens-clairs/issues).
+Version 1.1.0 · November 27, 2026
 
 ## English
 
-Liens clairs does not collect, transmit or sell data. The extension has no account, telemetry or remote service.
+TrackerCut has no account, telemetry or remote service. It does not collect, transmit or sell data, and it keeps no browsing history or list of inspected URLs.
 
-On chatgpt.com, the extension locally processes links and URLs shown in replies. When a ChatGPT page writes to the clipboard, it removes known tracking parameters from URLs in the text or HTML being copied. It does not read existing clipboard contents.
+- **On chatgpt.com and on sites you explicitly enable**, TrackerCut cleans links and certain displayed URLs in the page. When the site writes text or HTML to your clipboard, it cleans links in that write. It does not read your clipboard.
+- **Across the web**, an optional grant for HTTP and HTTPS sites lets the browser apply local rules to the URLs of pages you open. The browser evaluates those rules without sending individual navigation records to TrackerCut. Turning on this mode alone does not enable page editing on all sites.
+- **Inspect a link** processes the address you paste in the popup, entirely in memory. It does not load the address.
+- **On X**, if you enable the site, TrackerCut keeps short-to-full URL pairs in memory using page data and post responses already requested by X. The pairs are discarded when the document closes. TrackerCut does not send requests to t.co. A link you open can still use X’s safety route.
 
-On other domains, link cleaning runs after you grant access. On X, the extension keeps short-to-full URL pairs in memory, using the page and post responses X has already requested. The pairs are discarded when the document closes. The extension does not contact t.co to resolve links. The original click can still go through t.co and X’s warnings.
+The browser retains site permissions and the navigation rules you enabled. You can turn them off in the popup or manage permissions in the browser. TrackerCut does not create or replace affiliate IDs.
 
-The browser retains site permissions. You can revoke them using the extension button on that domain or in browser settings. The extension does not store browsing history, conversation content or a list of processed URLs.
+Contact · [Project issues](https://github.com/bluetouff/trackercut/issues).
 
-Contact · [Project issues](https://github.com/bluetouff/liens-clairs/issues).
+## Français
+
+TrackerCut fonctionne sans compte, télémétrie ni service distant. Il ne collecte, ne transmet et ne vend aucune donnée. Il ne tient ni historique de navigation ni liste des URL inspectées.
+
+- **Sur chatgpt.com et sur les sites que tu actives**, TrackerCut nettoie les liens et certaines URL visibles. Quand le site écrit du texte ou du HTML dans le presse-papiers, TrackerCut nettoie les liens contenus dans cette écriture. Il ne lit pas le presse-papiers.
+- **Sur tout le web**, une autorisation facultative pour les sites HTTP et HTTPS permet au navigateur d’appliquer localement les règles aux URL des pages ouvertes. Le navigateur évalue ces règles sans transmettre de relevé de navigation à TrackerCut. Ce mode n’active pas à lui seul le nettoyage du contenu de toutes les pages.
+- **Inspecter un lien** traite l’adresse collée dans le panneau, uniquement en mémoire. L’adresse n’est pas ouverte.
+- **Sur X**, si tu actives le site, TrackerCut garde en mémoire les couples d’URL courte et développée, à partir des données de la page et des réponses déjà demandées par X pour les publications. Ces couples sont effacés à la fermeture du document. TrackerCut ne contacte pas t.co. L’ouverture du lien peut toujours suivre le parcours de sécurité de X.
+
+Le navigateur conserve tes autorisations et les règles de navigation activées. Tu peux les désactiver dans le panneau ou gérer les autorisations dans le navigateur. TrackerCut ne crée ni ne remplace de code d’affiliation.
+
+Contact · [Issues du projet](https://github.com/bluetouff/trackercut/issues).

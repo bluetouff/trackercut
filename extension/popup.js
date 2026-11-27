@@ -7,7 +7,7 @@ const state = document.querySelector("#state");
 const detail = document.querySelector("#detail");
 const toggle = document.querySelector("#toggle");
 
-document.documentElement.lang = api.i18n.getUILanguage();
+document.documentElement.lang = msg("locale");
 document.title = msg("name");
 for (const node of document.querySelectorAll("[data-msg]")) node.textContent = msg(node.dataset.msg);
 
@@ -35,7 +35,8 @@ async function init() {
     return;
   }
 
-  let active = await api.permissions.contains({ origins: [pattern] }) &&
+  const grant = tcSiteGrant(pattern);
+  let active = await api.permissions.contains(grant) &&
     (await api.scripting.getRegisteredContentScripts({ ids: [lcRegistrationId(pattern)] })).length > 0;
   show(active, active ? "active" : "inactive", active ? "enabledSite" : "optionalSite");
   toggle.hidden = false;
@@ -43,7 +44,7 @@ async function init() {
     toggle.disabled = true;
     try {
       // Firefox and Chrome require this request to happen within the click.
-      if (!active && !await api.permissions.request({ origins: [pattern] })) return;
+      if (!active && !await api.permissions.request(grant)) return;
       const result = await api.runtime.sendMessage({
         type: "liens-clairs-configure",
         pattern,
@@ -66,4 +67,38 @@ async function init() {
 init().catch(() => {
   hostname.textContent = msg("unavailable");
   detail.textContent = msg("failed");
+});
+
+async function initGlobal() {
+  const control = document.querySelector("#web-toggle");
+  const status = document.querySelector("#web-state");
+  const description = document.querySelector("#web-detail");
+  let active = await tcGlobalEnabled();
+  function render() {
+    status.textContent = msg(active ? "active" : "inactive");
+    status.dataset.active = active;
+    control.textContent = msg(active ? "webDisable" : "webEnable");
+    control.dataset.active = active;
+    description.textContent = msg(active ? "webEnabled" : "webAccess");
+    control.hidden = false;
+  }
+  render();
+  control.addEventListener("click", async () => {
+    control.disabled = true;
+    try {
+      if (!active && !await api.permissions.request(TC_GLOBAL)) return;
+      const response = await api.runtime.sendMessage({ type: "trackercut-configure-global", enable: !active });
+      if (!response?.ok) throw new Error();
+      active = await tcGlobalEnabled();
+      render();
+    } catch {
+      description.textContent = msg("failed");
+    } finally {
+      control.disabled = false;
+    }
+  });
+}
+
+initGlobal().catch(() => {
+  document.querySelector("#web-detail").textContent = msg("failed");
 });

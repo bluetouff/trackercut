@@ -1,37 +1,52 @@
-# Liens clairs
+# TrackerCut
 
-Extension Firefox et Chrome qui retire les paramètres de suivi des URL. Interface en français et en anglais.
+<img src="extension/icon128.png" width="88" height="88" alt="TrackerCut icon">
 
-- **ChatGPT** · nettoyage automatique des liens, des URL écrites dans les réponses, y compris en bloc de code, et des URL à la copie.
-- **Autres sites** · ouvre Liens clairs dans la barre d’outils et sélectionne **Activer sur ce site**. Le navigateur demande l’accès au domaine courant. Tu peux le révoquer depuis le même bouton.
-- **X** · après activation et rechargement, l’extension affiche l’adresse complète quand X la fournit dans la page ou dans les données des publications. Le clic conserve le parcours de sécurité de X. Le texte de l’adresse complète est sélectionnable.
+A Chrome and Firefox extension for removing tracking parameters from links. It cleans URLs in place, shows you which parameters it removed, and runs entirely in your browser.
 
-Le nettoyage retire les paramètres de campagne et identifiants de clic connus, dont `utm_source`, `gclid` et `fbclid`. Les autres paramètres restent dans leur forme d’origine. Les adresses qui portent un marqueur de signature reconnu sont ignorées. Les destinations que X ne fournit pas restent abrégées. Les liens générés dans un cadre tiers, les redirections gérées par des serveurs et l’adresse saisie dans la barre du navigateur sont hors du périmètre.
+[Français](README.fr.md) · [Privacy policy](PRIVACY.md) · [MIT license](LICENSE)
 
-Tout est traité dans le navigateur. [Politique de confidentialité](PRIVACY.md).
+## What it does
 
-## Installation locale
+- **ChatGPT** · Cleans clickable links, URLs shown as text or in code blocks, and URLs copied from a reply.
+- **Sites you select** · Cleans links, standalone URLs in code blocks, and URLs copied through the site's copy controls. Works on AI assistants, social networks, shops and ordinary websites.
+- **Across the web** · An optional mode that strips recognized tracking parameters from page URLs before navigation, even when you paste a URL into the address bar. It uses browser rules and asks for your permission to access HTTP and HTTPS sites.
+- **X** · On an enabled site, shows the full address behind t.co when X provides it. Opening the link keeps X’s safety checks.
+- **Inspect a link** · Paste an address into the toolbar panel. TrackerCut shows which parameters it would remove and the resulting address, without opening it.
 
-1. Décompresse l’archive de ton navigateur, ou construis les dossiers `build/chrome` et `build/firefox` depuis les sources.
-2. Sur **Chrome**, ouvre `chrome://extensions`, active **Mode développeur** puis sélectionne **Charger l’extension non empaquetée**. Choisis le dossier qui contient `manifest.json`.
-3. Sur **Firefox**, ouvre `about:debugging#/runtime/this-firefox`, sélectionne **Charger un module complémentaire temporaire**, puis choisis le fichier ZIP Firefox ou son `manifest.json`. Firefox retire le module temporaire au redémarrage.
-4. Recharge les onglets ouverts. Pour X, active l’extension dans la barre d’outils puis recharge la page.
+The rules cover standard campaign tags and click IDs, including `utm_source`, `gclid` and `fbclid`. Store-specific rules cover Amazon’s tracking `tag` and eBay Partner Network parameters. Product variants, fragments, and other parameters are preserved. Recognized signature and sign-in markers cause the link to be left intact. [Tracking rules and sources](RULES.md)
 
-Versions minimales déclarées · Chrome 111 et Firefox 140.
+## Screenshots
 
-## Compilation et tests
+<img src="publication/screenshots/popup-chatgpt-en.png" width="340" alt="TrackerCut toolbar showing ChatGPT active and web-wide navigation off">
+<img src="publication/screenshots/popup-inspector-en.png" width="340" alt="TrackerCut's local inspector removing an Amazon tracking tag and preserving the product variant">
 
-Avec Node.js 22 ou ultérieur, depuis la racine des sources.
+The toolbar and inspector are captured from Chrome. The demos below use test pages so the changes can be seen without exposing anyone’s conversations or browsing data.
+
+![TrackerCut cleans a URL in a ChatGPT response](publication/screenshots/chatgpt-en.png)
+
+![TrackerCut shows the destination behind a t.co URL on X](publication/screenshots/x-en.png)
+
+## Install for local testing
+
+1. Build the packages with the command below.
+2. In **Chrome**, open `chrome://extensions`, turn on **Developer mode**, select **Load unpacked**, and choose `build/chrome`.
+3. In **Firefox**, open `about:debugging#/runtime/this-firefox`, select **Load Temporary Add-on**, and choose `build/firefox/manifest.json`. Firefox removes the temporary add-on on restart.
+4. Reload open tabs. On X, enable the site separately in the toolbar and reload it.
+
+Declared minimum versions are Chrome 111 and Firefox 140.
+
+## Build and test
+
+Use Node.js 22 or later. TrackerCut has no runtime dependencies.
 
 ```sh
 node build.mjs build
 node --test test/*.test.mjs
 ```
 
-La compilation copie les ressources et concatène les scripts lisibles. Les deux dossiers produits ont leur propre manifeste. Pour une archive de soumission, ZIPpe leur contenu avec `manifest.json` à la racine. Les icônes sont fournies, et `python3 make-icons.py` les régénère.
+The build copies assets, bundles readable scripts and generates the network rules from `tracker-rules.json`. The icons can be regenerated with `python3 make-icons.py`. To package the build, ZIP the contents of each browser directory with `manifest.json` at the root.
 
-Le test navigateur charge les extensions dans des profils isolés, avec des pages et des réponses de test interceptées localement. Indique les chemins des binaires natifs avec `LIENS_CHROME`, `LIENS_FIREFOX` et `LIENS_GECKO`, puis exécute `node test/browser.mjs build chrome firefox`. Il faut aussi `zip`. Les tests emploient des données d’exemple et peuvent écrire leurs résultats dans le presse-papiers du profil de test.
+The integration test runs in temporary browser profiles. It intercepts test pages locally and uses fixture text in the test profiles' clipboards. Set `TRACKERCUT_CHROME`, `TRACKERCUT_FIREFOX`, and `TRACKERCUT_GECKO` to the executable paths and run `node test/browser.mjs build chrome firefox`. The test needs `zip`. Set `TRACKERCUT_VISUALS` to an existing output directory to generate the screenshots.
 
-## Licence
-
-[MIT](LICENSE).
+Licensed under [MIT](LICENSE).

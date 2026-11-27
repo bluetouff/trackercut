@@ -1,44 +1,53 @@
 <!doctype html>
-<html lang="fr">
+<html lang="__LANG__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Liens clairs · Démonstration</title>
+<title>TrackerCut · __TITLE__</title>
 <style>
-:root { color-scheme: light; font-family: system-ui, sans-serif; color: #15281f; background: #eaf1eb; }
+:root { color-scheme: dark; font-family: system-ui, sans-serif; color: #f0f7fb; background: #0d1728; }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; padding: clamp(22px, 5vw, 64px); }
+body { margin: 0; min-height: 100vh; padding: clamp(26px, 5vw, 64px);
+  background: radial-gradient(ellipse at 97% 3%, #193c4b 0%, transparent 59%), #0e1829; }
 main { max-width: 1080px; margin: 0 auto; }
-header { display: flex; align-items: center; gap: 13px; font-size: 23px; font-weight: 660; }
-header img { width: 54px; height: 54px; }
-h1 { max-width: 900px; margin: 25px 0 8px; font-size: clamp(35px, 5vw, 65px); line-height: 1.03; letter-spacing: -.055em; }
+header { display: flex; align-items: center; gap: 12px; margin-left: -8px; font-size: 24px; line-height: 1; font-weight: 690; letter-spacing: -.03em; }
+header img { width: 62px; height: 62px; }
+h1 { margin: 35px 0 13px; font-size: clamp(36px, 5vw, 64px); font-weight: 680;
+  line-height: 1.04; letter-spacing: -.055em; text-wrap: balance; }
 p { margin: 0; }
-.intro { max-width: 730px; font-size: clamp(17px, 1.7vw, 22px); line-height: 1.45; color: #455c50; }
-.panel { margin-top: 38px; border-radius: 22px; border: 1px solid #bccbc0; background: #fff; overflow: hidden; }
-.row { padding: 25px 29px; }
-.row + .row { border-top: 1px solid #d2ded5; background: #f8fbf8; }
-.label { margin-bottom: 11px; color: #45594d; font-size: 16px; font-weight: 660; }
-code { display: block; padding: 15px 17px; border-radius: 9px; background: #edf1ee; font: clamp(13px,1.65vw,21px)/1.45 ui-monospace, monospace; overflow-wrap: anywhere; }
-.active code { color: #124831; background: #e1f4e9; }
-footer { margin-top: 22px; color: #41594b; font-size: 15px; }
+.intro { max-width: 710px; color: #b5cad9; font-size: clamp(16px, 1.7vw, 22px); line-height: 1.45; }
+.panel { margin-top: 37px; overflow: hidden; border: 1px solid #394d62; border-radius: 20px; background: #152237; }
+.row { padding: 24px 27px; }
+.row + .row { border-top: 1px solid #394d62; background: #152c36; }
+.label { margin-bottom: 11px; color: #bdccdc; font-size: 16px; font-weight: 650; }
+.active .label { color: #97edce; }
+.address { padding: 14px 16px; border-radius: 9px; background: #0e182a;
+  color: #e1e9f4; font-family: ui-monospace, monospace; font-size: clamp(13px,1.65vw,21px);
+  line-height: 1.5; overflow-wrap: anywhere; }
+code { font: inherit; }
+mark { border-radius: 3px; color: #ffcead; background: #4a342f; }
+.active .address { color: #a5f4d7; background: #10252d; }
+.active .address a { color: inherit; text-decoration-color: #709a9c; text-underline-offset: 4px; }
+.active .address a[data-liens-clairs-expanded="inline"] > [data-liens-clairs-label] { font-size: clamp(13px,1.65vw,21px) !important; }
+footer { margin-top: 22px; color: #a0b5c8; font-size: 15px; line-height: 1.45; }
 </style>
 </head>
 <body>
 <main>
-  <header><img src="__ICON__" alt="">Liens clairs</header>
-  <h1>Des URL propres dans ChatGPT</h1>
-  <p class="intro">L’adresse est nettoyée dans la réponse et reste propre à la copie.</p>
+  <header><img src="__ICON__" alt="">TrackerCut</header>
+  <h1>__TITLE__</h1>
+  <p class="intro">__INTRO__</p>
   <div class="panel">
     <div class="row">
-      <p class="label">Sans l’extension</p>
-      <code>https://example.org/rapport?lang=fr&amp;utm_source=chatgpt.com#donnees</code>
+      <p class="label">__BEFORE_LABEL__</p>
+      <div class="address"><code>__BEFORE__</code></div>
     </div>
-    <div class="row active" data-message-author-role="assistant">
-      <p class="label">Avec Liens clairs</p>
-      <code id="demo-output">https://example.org/rapport?lang=fr&amp;utm_source=chatgpt.com#donnees</code>
+    <div class="row active" __CONTENT_ATTRIBUTE__>
+      <p class="label">__AFTER_LABEL__</p>
+      <div class="address">__AFTER__</div>
     </div>
   </div>
-  <footer>Démonstration sur une page de test · L’URL d’exemple et son fragment sont conservés.</footer>
+  <footer>__NOTE__</footer>
 </main>
 </body>
 </html>

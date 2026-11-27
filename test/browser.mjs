@@ -3,9 +3,12 @@ import { spawn, execFileSync } from "node:child_process";
 import { once } from "node:events";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:net";
+import { createServer as createHTTPServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { demoPages } from "../publication/demos.mjs";
+import { navigationRules } from "../navigation.mjs";
 
 const build = resolve(process.argv[2] ?? "build");
 const fixture = await readFile(new URL("./fixture.html", import.meta.url), "utf8");
@@ -13,14 +16,20 @@ const xFixture = await readFile(new URL("./x.html", import.meta.url), "utf8");
 const origin = "https://chatgpt.com";
 const clean = "https://example.org/destination?x=a%20b";
 const tracked = "https://example.org/destination?utm_source=chatgpt.com&x=a%20b";
-const temporary = await mkdtemp(join(tmpdir(), "liens-clairs-test-"));
+const temporary = await mkdtemp(join(tmpdir(), "trackercut-test-"));
 const browsers = process.argv.slice(3);
 const env = process.env;
-const visualDirectory = env.LIENS_VISUALS;
-const demo = visualDirectory ? (await readFile(new URL("../publication/demo.html", import.meta.url), "utf8"))
-  .replace("__ICON__", "data:image/png;base64," + (await readFile(new URL("../extension/icon128.png", import.meta.url))).toString("base64"))
-  : null;
-const xHosts = ["x.com", "t.co"];
+const visualDirectory = env.TRACKERCUT_VISUALS;
+const demos = visualDirectory ? await demoPages() : new Map();
+const mockedHosts = ["chatgpt.com", "example.org", "x.com", "t.co", "www.amazon.fr", "www.ebay.de"];
+const received = [];
+const networkServer = createHTTPServer((request, response) => {
+  received.push(request.url);
+  response.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+  response.end("<!doctype html><link rel=icon href=data:,><title>TrackerCut local network test</title>");
+}).listen(0, "127.0.0.1");
+await once(networkServer, "listening");
+const networkPort = networkServer.address().port;
 let shortRequests = 0;
 const postData = new Map([
   ["TweetDetail", { url: "https://t.co/meta1", expanded_url: "https://example.org/rapport?gclid=abc&lang=fr" }],
@@ -39,27 +48,53 @@ function mockResponse(value) {
   if (url.hostname === "x.com" && data) return {
     code: 200, type: "application/json", body: JSON.stringify({ data: { entities: { urls: [data] } } })
   };
-  if (url.hostname === "chatgpt.com" && url.pathname === "/demo-liens-clairs" && demo) {
-    return { code: 200, type: "text/html; charset=utf-8", body: demo };
+  if (demos.has(url.href)) {
+    return { code: 200, type: "text/html; charset=utf-8", body: demos.get(url.href).html };
   }
   return { code: 200, type: "text/html; charset=utf-8", body: url.hostname === "x.com" ? xFixture : fixture };
 }
 
-async function permissionFixture(browser) {
-  const path = join(temporary, browser + "-permission-fixture");
+async function permissionFixture(browser, global = false) {
+  const path = join(temporary, browser + (global ? "-global" : "-permission") + "-fixture");
   await cp(join(build, browser), path, { recursive: true });
   const file = join(path, "manifest.json");
   const manifest = JSON.parse(await readFile(file, "utf8"));
   // Model an already granted origin so the test can drive actual registration in headless browsers.
-  manifest.host_permissions = ["https://x.com/*"];
+  const selected = global ? "declarativeNetRequestWithHostAccess" : "scripting";
+  manifest.permissions.push(selected);
+  manifest.optional_permissions = manifest.optional_permissions.filter(permission => permission !== selected);
+  if (global) {
+    manifest.host_permissions = ["https://*/*", "http://*/*"];
+    // Exercise the same generated shopping rules against local HTTP traffic.
+    const rules = JSON.parse(await readFile(new URL("../tracker-rules.json", import.meta.url), "utf8"));
+    rules.sites[0].domains.push("127.0.0.1");
+    rules.sites[1].domains.push("localhost");
+    await writeFile(join(path, "navigation-rules.js"), `const tcNavigationRules = ${JSON.stringify(navigationRules(rules))};`);
+  } else {
+    manifest.host_permissions = ["https://x.com/*", "https://example.org/*"];
+  }
   await writeFile(file, JSON.stringify(manifest));
   return path;
+}
+
+async function chromeReviewPath() {
+  const path = join(build, "chrome");
+  if (!env.TRACKERCUT_SCREENSHOT_EN) return path;
+  const english = join(temporary, "chrome-english-review");
+  await cp(path, english, { recursive: true });
+  // Exercise the English fallback on a host whose UI language may be French.
+  await rm(join(english, "_locales", "fr"), { recursive: true });
+  return english;
 }
 
 await Promise.resolve().then(async () => {
   if (browsers.includes("chrome")) await testChrome();
   if (browsers.includes("firefox")) await testFirefox();
-}).finally(() => rm(temporary, { recursive: true, force: true }));
+}).finally(async () => {
+  networkServer.closeAllConnections();
+  await new Promise(resolve => networkServer.close(resolve));
+  await rm(temporary, { recursive: true, force: true });
+});
 
 function protocol(send) {
   let id = 0;
@@ -147,9 +182,43 @@ async function verifyX(evaluate) {
   assert.equal(await label("#meta") ?? null, null);
   assert.equal(await evaluate("document.querySelector('#meta').getAttribute('aria-label')"), null);
 }
+
+async function verifyGeneric(navigate, evaluate, click) {
+  await navigate("https://example.org/fixture?active");
+  await until(async () => (await evaluate("document.querySelector('#plain')?.textContent")) ===
+    "https://example.org/article");
+  await click("#copy");
+  await until(() => evaluate("document.body.dataset.copied"));
+  assert.equal(await evaluate("navigator.clipboard.readText()"), clean);
+  await click("#rewrite");
+  assert.equal(await evaluate("document.body.dataset.setter"), clean);
+}
+
+async function verifyNavigation(navigate, evaluate) {
+  const local = "http://127.0.0.1:" + networkPort;
+  const localhost = "http://localhost:" + networkPort;
+  const cases = [
+    [local + "/notes?utm_source=test&lang=en#data", local + "/notes?lang=en#data"],
+    [local + "/dp/DEMO?tag=test-21&th=1&gclid=demo", local + "/dp/DEMO?th=1"],
+    [localhost + "/itm/123?var=45&campid=1&fbclid=demo", localhost + "/itm/123?var=45"],
+    [local + "/download?X-Amz-Signature=demo&gclid=demo", local + "/download?X-Amz-Signature=demo&gclid=demo"]
+  ];
+  for (const [start, expected] of cases) {
+    const count = received.length;
+    await navigate(start);
+    try {
+      await until(async () => (await evaluate("location.href")) === expected);
+    } catch {
+      assert.equal(await evaluate("location.href"), expected);
+    }
+    const { pathname, search } = new URL(expected);
+    const requests = received.slice(count).filter(url => url.split("?")[0] === pathname);
+    assert.deepEqual(requests, [pathname + search]);
+  }
+}
 async function testChrome() {
-  const child = spawn(env.LIENS_CHROME, [
-    "--headless", "--disable-background-networking", "--no-first-run",
+  const child = spawn(env.TRACKERCUT_CHROME, [
+    "--headless", "--disable-background-networking", "--no-first-run", "--lang=en-US",
     "--remote-debugging-pipe", "--enable-unsafe-extension-debugging",
     "--user-data-dir=" + join(temporary, "chrome"), "about:blank"
   ], { stdio: ["ignore", "ignore", "ignore", "pipe", "pipe"] });
@@ -164,12 +233,12 @@ async function testChrome() {
   });
   try {
     const { product } = await api.call("Browser.getVersion");
-    const original = await api.call("Extensions.loadUnpacked", { path: join(build, "chrome") });
+    const original = await api.call("Extensions.loadUnpacked", { path: await chromeReviewPath() });
     const { targetId } = await api.call("Target.createTarget", { url: "about:blank" });
     const { sessionId } = await api.call("Target.attachToTarget", { targetId, flatten: true });
     const call = (method, params) => api.call(method, params, sessionId);
     await call("Page.enable");
-    await call("Fetch.enable", { patterns: ["chatgpt.com", "example.org", ...xHosts].map(host =>
+    await call("Fetch.enable", { patterns: mockedHosts.map(host =>
       ({ urlPattern: "https://" + host + "/*" })) });
     api.on("Fetch.requestPaused", (event, session) => {
       const { code, type, body } = mockResponse(event.request.url);
@@ -180,7 +249,9 @@ async function testChrome() {
       }, session);
     });
     await api.call("Browser.grantPermissions", { origin, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
-    await call("Page.navigate", { url: origin + "/fixture" });
+    await api.call("Browser.grantPermissions", { origin: "https://example.org", permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] });
+    const navigate = url => call("Page.navigate", { url });
+    await navigate(origin + "/fixture");
     const evaluate = async expression => {
       const response = await call("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: true });
       if (response.exceptionDetails) throw new Error(JSON.stringify(response.exceptionDetails));
@@ -197,16 +268,23 @@ async function testChrome() {
     assert.equal(await evaluate("navigator.clipboard.readText()"), clean);
     const html = await evaluate(`(async () => (await (await navigator.clipboard.read())[0].getType("text/html")).text())()`);
     assert.ok(html.includes("Source primaire") && html.includes(clean) && !html.includes("utm_source"), html);
-    if (visualDirectory) {
+    async function captureDemos(host) {
+      if (!visualDirectory) return;
       await call("Emulation.setDeviceMetricsOverride", { width: 1280, height: 800, deviceScaleFactor: 1, mobile: false });
-      await call("Page.navigate", { url: origin + "/demo-liens-clairs" });
-      await until(async () => (await evaluate("document.querySelector('#demo-output')?.textContent")) ===
-        "https://example.org/rapport?lang=fr#donnees");
-      const capture = await call("Page.captureScreenshot", { format: "png" });
-      await writeFile(join(visualDirectory, "capture-fr-1280x800.png"), Buffer.from(capture.data, "base64"));
-      try {
+      for (const [url, view] of demos) {
+        if (new URL(url).hostname !== host) continue;
+        await navigate(url);
+        const selector = host === "x.com" ? "#demo-output [data-liens-clairs-label]" : "#demo-output";
+        await until(async () => (await evaluate(`document.querySelector(${JSON.stringify(selector)})?.textContent`)) === view.expected);
+        const capture = await call("Page.captureScreenshot", { format: "png" });
+        await writeFile(join(visualDirectory, view.filename), Buffer.from(capture.data, "base64"));
+      }
+    }
+
+    if (visualDirectory) {
+        await captureDemos("chatgpt.com");
         const { targetInfos: tabs } = await api.call("Target.getTargets", { filter: [{ type: "tab" }] });
-        const tab = tabs.find(entry => entry.url === origin + "/demo-liens-clairs");
+        const tab = tabs.find(entry => entry.url === origin + "/trackercut-demo-fr");
         if (!tab) throw new Error("Onglet de démonstration introuvable");
         await api.call("Extensions.triggerAction", { id: original.id, targetId: tab.targetId });
         const popup = await until(async () => {
@@ -225,12 +303,26 @@ async function testChrome() {
           expression: "document.body.getBoundingClientRect().width", returnByValue: true
         });
         assert.ok(width.value >= 280, "The popup collapsed below its readable width");
+        const popupEvaluate = async expression => (await popupCall("Runtime.evaluate", { expression, returnByValue: true })).result.value;
+        assert.equal(await popupEvaluate("document.querySelector('h1').textContent"), "TrackerCut");
+        const language = await popupEvaluate("document.documentElement.lang");
+        assert.ok(["en", "fr"].includes(language));
+        if (env.TRACKERCUT_SCREENSHOT_EN) assert.equal(language, "en");
+        await until(async () => (await popupEvaluate("document.querySelector('#web-state').dataset.active")) === "false");
         const { data } = await popupCall("Page.captureScreenshot", { format: "png" });
-        await writeFile(join(visualDirectory, "popup-chatgpt.png"), Buffer.from(data, "base64"));
+        await writeFile(join(visualDirectory, `popup-chatgpt-${language}.png`), Buffer.from(data, "base64"));
+        await popupEvaluate(`(() => {
+          document.querySelector("details").open = true;
+          document.querySelector("#inspect-url").value = "https://www.amazon.fr/dp/DEMO?tag=sample-21&th=1";
+          document.querySelector("#inspector").requestSubmit();
+        })()`);
+        assert.equal(await popupEvaluate("document.querySelector('#inspect-result').value"),
+          "https://www.amazon.fr/dp/DEMO?th=1");
+        assert.equal(await popupEvaluate("document.querySelector('#inspect-parameters code').textContent"), "tag");
+        await delay(220);
+        const inspected = await popupCall("Page.captureScreenshot", { format: "png" });
+        await writeFile(join(visualDirectory, `popup-inspector-${language}.png`), Buffer.from(inspected.data, "base64"));
         await api.call("Target.closeTarget", { targetId: popup.targetId });
-      } catch (error) {
-        console.log("Capture popup · " + error.message);
-      }
     }
     await call("Page.navigate", { url: "https://example.org/fixture" });
     await until(async () => (await evaluate("location.hostname")) === "example.org");
@@ -239,13 +331,19 @@ async function testChrome() {
     assert.equal(await until(() => evaluate("document.querySelector('#title')?.href")), "https://t.co/inline1");
     assert.equal(await evaluate("document.querySelector('[data-liens-clairs-label]') !== null"), false);
     await api.call("Extensions.uninstall", { id: original.id });
-    await api.call("Extensions.loadUnpacked", { path: await permissionFixture("chrome") });
+    const siteFixture = await api.call("Extensions.loadUnpacked", { path: await permissionFixture("chrome") });
     await delay(500);
     await call("Page.navigate", { url: "https://x.com/fixture/status/123" });
     await verifyX(evaluate);
+    await captureDemos("x.com");
+    await verifyGeneric(navigate, evaluate, click);
+    await api.call("Extensions.uninstall", { id: siteFixture.id });
+    await api.call("Extensions.loadUnpacked", { path: await permissionFixture("chrome", true) });
+    await delay(550);
+    await verifyNavigation(navigate, evaluate);
     await call("Fetch.disable");
-    console.log(product + " · ChatGPT, copie simple et riche, périmètre, X et t.co");
-    if (env.LIENS_LIVE) {
+    console.log(product + " · ChatGPT, clipboard, generic site, X, web-wide navigation");
+    if (env.TRACKERCUT_LIVE) {
       await call("Page.navigate", { url: "https://x.com/Reuters/status/2050353369177366835" });
       await delay(4800);
       console.log("X public · " + JSON.stringify(await evaluate(`({
@@ -276,8 +374,8 @@ async function unusedPort() {
 async function testFirefox() {
   const port = await unusedPort();
   const websocketPort = await unusedPort();
-  const driver = spawn(env.LIENS_GECKO, ["--port", String(port), "--websocket-port", String(websocketPort)], {
-    stdio: env.LIENS_DEBUG ? "inherit" : "ignore"
+  const driver = spawn(env.TRACKERCUT_GECKO, ["--port", String(port), "--websocket-port", String(websocketPort)], {
+    stdio: env.TRACKERCUT_DEBUG ? "inherit" : "ignore"
   });
   const request = async (path, method = "GET", body) => {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, {
@@ -295,7 +393,7 @@ async function testFirefox() {
     const session = await request("/session", "POST", { capabilities: { alwaysMatch: {
       browserName: "firefox",
       webSocketUrl: true,
-      "moz:firefoxOptions": { binary: env.LIENS_FIREFOX, args: ["-headless"], prefs: {
+      "moz:firefoxOptions": { binary: env.TRACKERCUT_FIREFOX, args: ["-headless"], prefs: {
         "dom.events.testing.asyncClipboard": true
       } }
     } } });
@@ -306,7 +404,7 @@ async function testFirefox() {
       execFileSync("zip", ["-qr", addon, "."], { cwd: path });
       return command("/moz/addon/install", "POST", { path: addon, temporary: true });
     };
-    const original = await install("liens-clairs", join(build, "firefox"));
+    const original = await install("trackercut", join(build, "firefox"));
 
     socket = new WebSocket(session.capabilities.webSocketUrl);
     const opened = new Promise((resolve, reject) => {
@@ -319,7 +417,7 @@ async function testFirefox() {
     await bidi.call("session.subscribe", { events: ["network.beforeRequestSent"] });
     await bidi.call("network.addIntercept", {
       phases: ["beforeRequestSent"],
-      urlPatterns: ["chatgpt.com", "example.org", ...xHosts].map(hostname => ({ type: "pattern", protocol: "https", hostname }))
+      urlPatterns: mockedHosts.map(hostname => ({ type: "pattern", protocol: "https", hostname }))
     });
     bidi.on("network.beforeRequestSent", event => {
       if (!event.isBlocked) return;
@@ -331,7 +429,8 @@ async function testFirefox() {
         body: { type: "base64", value: Buffer.from(body).toString("base64") }
       });
     });
-    await command("/url", "POST", { url: origin + "/fixture" });
+    const navigate = url => command("/url", "POST", { url });
+    await navigate(origin + "/fixture");
     const evaluate = expression => command("/execute/sync", "POST", { script: `return (${expression});`, args: [] });
     const click = async selector => {
       const result = await command("/element", "POST", { using: "css selector", value: selector });
@@ -353,12 +452,17 @@ async function testFirefox() {
     await command("/url", "POST", { url: "https://x.com/fixture" });
     assert.equal(await evaluate("document.querySelector('[data-liens-clairs-label]') !== null"), false);
     await command("/moz/addon/uninstall", "POST", { id: original });
-    await install("liens-clairs-domain", await permissionFixture("firefox"));
+    const siteFixture = await install("trackercut-domain", await permissionFixture("firefox"));
     await delay(500);
     await command("/url", "POST", { url: "https://x.com/fixture/status/123" });
     await verifyX(evaluate);
+    await verifyGeneric(navigate, evaluate, click);
+    await command("/moz/addon/uninstall", "POST", { id: siteFixture });
+    await install("trackercut-global", await permissionFixture("firefox", true));
+    await delay(550);
+    await verifyNavigation(navigate, evaluate);
     console.log("Firefox " + session.capabilities.browserVersion +
-      " · ChatGPT, copie simple et riche, périmètre, X et t.co");
+      " · ChatGPT, clipboard, generic site, X, web-wide navigation");
   } finally {
     socket?.close();
     if (sessionId) await request("/session/" + sessionId, "DELETE").catch(() => {});
